@@ -1,0 +1,445 @@
+// The Unity front end: camera, input, drawing and HUD. All the rules live in
+// Simulation/GameSimulation; this only feeds it the finger and draws its lists.
+//
+// Coordinates: the simulation uses logical pixels on a 540x960 screen with y
+// down; the world is the same with y flipped (world = (x, -y)), and the
+// orthographic camera fits the 9:16 area inside any screen.
+using System.Collections.Generic;
+using MobSquad.Simulation;
+using UnityEngine;
+
+namespace MobSquad.Game
+{
+    [RequireComponent(typeof(Camera))]
+    public sealed class GameView : MonoBehaviour
+    {
+        // ---------- Sorting orders (back to front) ----------
+        private const int OrderBackground = 0, OrderLane = 1, OrderRails = 2, OrderSides = 3, OrderGates = 5,
+            OrderShadows = 6, OrderEnemies = 10, OrderChicks = 11, OrderBoss = 12, OrderHero = 15, OrderFx = 20;
+
+        private static readonly Color Gold = Shapes.Hex(0xffd23f);
+        private static readonly Color PadBlue = Shapes.Hex(0x2f7df6);
+
+        private Camera cam;
+        private GameSimulation sim;
+        private SfxSynth sfx;
+        private bool paused;
+
+        private Sprite chickUnit, chickHero;
+        private SpritePool shadows, chicks, enemies, bosses, bars, gates, fx, tubes;
+        private SpriteRenderer hero, heroShadow, muzzle, defenseLine;
+
+        private readonly List<Particle> particles = new List<Particle>();
+        private float displayedCoins;
+        private float bannerTimer;
+        private string bannerText = "";
+
+        private struct Particle
+        {
+            public float X, Y, VX, VY, Life, MaxLife, Size;
+            public Color Color;
+        }
+
+        private void Awake()
+        {
+            Application.targetFrameRate = 60;
+            Screen.sleepTimeout = SleepTimeout.NeverSleep;
+            Input.multiTouchEnabled = false;
+
+            cam = GetComponent<Camera>();
+            cam.orthographic = true;
+            cam.clearFlags = CameraClearFlags.SolidColor;
+            cam.backgroundColor = Shapes.Hex(0x1b2238);
+            cam.transform.position = new Vector3(Config.Width / 2, -Config.Height / 2, -10);
+
+            Shapes.Build();
+            chickUnit = LoadSprite("Sprites/chick/chick-unit");
+            chickHero = LoadSprite("Sprites/chick/chick-hero");
+
+            BuildStatic();
+            shadows = new SpritePool("shadow", OrderShadows, transform);
+            enemies = new SpritePool("enemy", OrderEnemies, transform);
+            chicks = new SpritePool("chick", OrderChicks, transform);
+            bosses = new SpritePool("boss", OrderBoss, transform);
+            bars = new SpritePool("bar", OrderBoss + 1, transform);
+            gates = new SpritePool("gate", OrderGates, transform);
+            tubes = new SpritePool("tube", OrderSides, transform);
+            fx = new SpritePool("fx", OrderFx, transform);
+            heroShadow = MakeRenderer("hero-shadow", OrderShadows);
+            hero = MakeRenderer("hero", OrderHero);
+            muzzle = MakeRenderer("muzzle", OrderHero + 1);
+
+            sfx = new SfxSynth(gameObject);
+            sim = new GameSimulation(Levels.Test(), System.Environment.TickCount);
+            ShowBanner("Onda 1");
+        }
+
+        private static Sprite LoadSprite(string path)
+        {
+            var s = Resources.Load<Sprite>(path);
+            if (s == null) Debug.LogWarning($"[MobSquad] missing {path}: run node unity/Tools/sync-assets.mjs");
+            return s;
+        }
+
+        private SpriteRenderer MakeRenderer(string name, int order)
+        {
+            var go = new GameObject(name);
+            go.transform.SetParent(transform, false);
+            var sr = go.AddComponent<SpriteRenderer>();
+            sr.sortingOrder = order;
+            return sr;
+        }
+
+        // Things that never move: background, lane, rails, "+1" pads, tube glass
+        private void BuildStatic()
+        {
+            float laneW = Config.LaneRight - Config.LaneLeft;
+            // Background covers more than 9:16 so taller phones see no edge
+            SpritePool.Place(MakeRenderer("background", OrderBackground), Shapes.White,
+                Config.Width / 2, Config.Height / 2, Config.Width * 3, Config.Height * 2, Shapes.Hex(0x1b2238));
+            SpritePool.Place(MakeRenderer("lane", OrderLane), Shapes.LaneGradient,
+                Config.LaneCenter, Config.Height / 2, laneW, Config.Height * 1.6f, Color.white);
+            // Faint stripes across the lane for a sense of depth
+            for (int i = 0; i < 12; i++)
+            {
+                float y = 40 + i * 80;
+                SpritePool.Place(MakeRenderer("stripe", OrderLane), Shapes.White,
+                    Config.LaneCenter, y, laneW, 2, Shapes.WithAlpha(Color.white, 0.06f));
+            }
+            // Stone/metal rails with a highlight
+            foreach (float x in new[] { Config.LaneLeft - 7, Config.LaneRight + 7 })
+            {
+                SpritePool.Place(MakeRenderer("rail", OrderRails), Shapes.White, x, Config.Height / 2, 14, Config.Height * 1.6f, Shapes.Hex(0x5d6475));
+                SpritePool.Place(MakeRenderer("rail-light", OrderRails), Shapes.White, x - 3, Config.Height / 2, 3, Config.Height * 1.6f, Shapes.Hex(0x9aa3b5));
+                SpritePool.Place(MakeRenderer("rail-dark", OrderRails), Shapes.White, x + 5, Config.Height / 2, 2, Config.Height * 1.6f, Shapes.Hex(0x343947));
+            }
+            // Left: a column of blue "+1" pads (decorative; the labels are drawn in OnGUI)
+            for (int i = 0; i < PadCount; i++)
+            {
+                float y = PadY(i);
+                SpritePool.Place(MakeRenderer("pad-shadow", OrderSides), Shapes.Rounded, 62, y + 6, 76, 56, Shapes.WithAlpha(Color.black, 0.35f));
+                SpritePool.Place(MakeRenderer("pad", OrderSides), Shapes.Rounded, 60, y, 76, 56, PadBlue);
+                SpritePool.Place(MakeRenderer("pad-top", OrderSides), Shapes.Rounded, 60, y - 6, 66, 38, Shapes.Hex(0x5aa0ff));
+            }
+            // Defense line just above the hero
+            defenseLine = MakeRenderer("defense-line", OrderRails);
+            SpritePool.Place(defenseLine, Shapes.White, Config.LaneCenter, Config.DefenseLineY, Config.LaneRight - Config.LaneLeft, 3, Shapes.WithAlpha(Shapes.Hex(0xff4040), 0.5f));
+        }
+
+        private const int PadCount = 8;
+        private static float PadY(int i) => 150 + i * 90;
+
+        // Right: three tall glass tubes filling with coins
+        private const int TubeCount = 3;
+        private const float TubeTop = 170, TubeBottom = 780, TubeWidth = 28;
+        private const int CoinsPerTube = 250;
+        private static float TubeX(int i) => 448 + i * 34;
+
+        // ---------- Frame ----------
+
+        private void Update()
+        {
+            FitCamera();
+            if (!paused)
+            {
+                ReadInput();
+                sim.Step(Time.deltaTime);
+                HandleEvents();
+            }
+            if (sim.State == GameState.Won || sim.State == GameState.Lost) ReadRestart();
+            UpdateParticles(paused ? 0 : Mathf.Min(Time.deltaTime, Config.MaxStep));
+            Draw();
+        }
+
+        private void OnApplicationPause(bool pause) => paused = pause;
+        private void OnApplicationFocus(bool focus) { if (!focus) paused = true; else paused = false; }
+
+        // Fits the 540x960 area: full height on wide screens, full width on tall ones
+        private void FitCamera()
+        {
+            float aspect = (float)Screen.width / Mathf.Max(1, Screen.height);
+            cam.orthographicSize = Mathf.Max(Config.Height / 2, Config.Width / 2 / aspect);
+        }
+
+        private Vector2 ToLogical(Vector3 screen)
+        {
+            var w = cam.ScreenToWorldPoint(screen);
+            return new Vector2(w.x, -w.y);
+        }
+
+        // Drag anywhere: the hero follows the finger (or mouse, or arrow keys)
+        private void ReadInput()
+        {
+            if (Input.touchCount > 0)
+                sim.SetTarget(ToLogical(Input.GetTouch(0).position).x);
+            else if (Input.mousePresent && (Input.GetMouseButton(0) || Input.mousePosition != lastMouse))
+                sim.SetTarget(ToLogical(Input.mousePosition).x);
+            lastMouse = Input.mousePosition;
+
+            float k = Input.GetAxisRaw("Horizontal");
+            if (k != 0) sim.SetTarget(sim.TargetX + k * 400 * Time.deltaTime);
+        }
+
+        private Vector3 lastMouse;
+        private float endTime;
+
+        private void ReadRestart()
+        {
+            // A short delay so the tap that was dragging the hero doesn't restart at once
+            if (Time.unscaledTime - endTime < 1f) return;
+            bool tap = Input.GetMouseButtonDown(0) || Input.GetKeyDown(KeyCode.Space) || Input.GetKeyDown(KeyCode.Return);
+            for (int i = 0; i < Input.touchCount; i++) tap |= Input.GetTouch(i).phase == TouchPhase.Began;
+            if (!tap) return;
+            sim.Restart();
+            particles.Clear();
+            displayedCoins = 0;
+            ShowBanner("Onda 1");
+        }
+
+        private void HandleEvents()
+        {
+            foreach (var e in sim.Events)
+            {
+                switch (e.Kind)
+                {
+                    case EventKind.Shot: sfx.Play("shot", 0.1f); break;
+                    case EventKind.ChickPop:
+                        Burst(e.X, e.Y, 5, Shapes.Hex(0xff4a3d), 3.5f, 120);
+                        Burst(e.X, e.Y, 2, Shapes.Hex(0xffe14a), 3f, 100);
+                        sfx.Play("pop");
+                        break;
+                    case EventKind.BossHit:
+                        Burst(e.X, e.Y, 1, Gold, 3f, 80);
+                        sfx.Play("hit", 0.06f);
+                        break;
+                    case EventKind.BossDown:
+                        Burst(e.X, e.Y, 50, Gold, 6f, 320);
+                        Burst(e.X, e.Y, 25, Color.white, 4f, 260);
+                        sfx.Play("boss", 0);
+                        ShowBanner($"+{e.Value}");
+                        break;
+                    case EventKind.GateTriggered: sfx.Play("gate", 0.08f); break;
+                    case EventKind.WaveStarted: ShowBanner(e.Value == sim.WaveCount ? "Onda final!" : $"Onda {e.Value}"); break;
+                    case EventKind.Won:
+                        sfx.Play("win", 0);
+                        endTime = Time.unscaledTime;
+                        break;
+                    case EventKind.Lost:
+                        Burst(e.X, e.Y, 30, Shapes.Hex(0xff4a3d), 5f, 260);
+                        sfx.Play("lose", 0);
+                        endTime = Time.unscaledTime;
+                        break;
+                }
+            }
+        }
+
+        private void ShowBanner(string text)
+        {
+            bannerText = text;
+            bannerTimer = 1.6f;
+        }
+
+        // ---------- Particles ----------
+
+        private void Burst(float x, float y, int n, Color color, float size, float speed)
+        {
+            for (int i = 0; i < n && particles.Count < 1500; i++)
+            {
+                float a = Random.value * Mathf.PI * 2, s = speed * (0.3f + Random.value * 0.7f);
+                float life = 0.35f + Random.value * 0.35f;
+                particles.Add(new Particle
+                {
+                    X = x, Y = y, VX = Mathf.Cos(a) * s, VY = Mathf.Sin(a) * s,
+                    Life = life, MaxLife = life, Size = size * (0.6f + Random.value * 0.8f), Color = color
+                });
+            }
+        }
+
+        private void UpdateParticles(float dt)
+        {
+            int w = 0;
+            for (int i = 0; i < particles.Count; i++)
+            {
+                var p = particles[i];
+                p.Life -= dt;
+                if (p.Life <= 0) continue;
+                p.X += p.VX * dt;
+                p.Y += p.VY * dt;
+                p.VX *= 1 - 3 * dt;
+                p.VY = p.VY * (1 - 3 * dt) + 200 * dt;
+                particles[w++] = p;
+            }
+            particles.RemoveRange(w, particles.Count - w);
+            bannerTimer -= dt;
+            // The coin counter counts up instead of jumping
+            displayedCoins = Mathf.MoveTowards(displayedCoins, sim.Coins, Mathf.Max(30, (sim.Coins - displayedCoins) * 6) * Mathf.Max(dt, 0.016f));
+        }
+
+        // ---------- Drawing ----------
+
+        // Slight perspective: things further up the lane are a bit smaller
+        private static float Depth(float y) => 0.82f + 0.22f * Mathf.Clamp01(y / Config.Height);
+
+        private void Draw()
+        {
+            shadows.Begin(); chicks.Begin(); enemies.Begin(); bosses.Begin(); bars.Begin(); gates.Begin(); fx.Begin(); tubes.Begin();
+
+            DrawGates();
+            DrawTubes();
+
+            foreach (var e in sim.Enemies)
+            {
+                float s = Depth(e.Y), r = e.Radius * s;
+                float bob = Mathf.Abs(Mathf.Sin(e.Walk)) * 2.5f;
+                SpritePool.Place(shadows.Next(), Shapes.Shadow, e.X + 2, e.Y + r * 0.8f, r * 2.2f, r * 0.9f, Color.white);
+                SpritePool.Place(enemies.Next(), Shapes.Flame, e.X, e.Y - bob, r * 2.3f, r * 2.9f * (1 + 0.06f * Mathf.Sin(e.Walk * 2)), Color.white);
+            }
+
+            float chickAspect = chickUnit != null ? chickUnit.bounds.size.x / chickUnit.bounds.size.y : 0.5f;
+            foreach (var c in sim.Chicks)
+            {
+                float s = Depth(c.Y), h = c.Radius * 2.8f * s;
+                float bob = Mathf.Abs(Mathf.Sin(c.Walk)) * 2f;
+                SpritePool.Place(shadows.Next(), Shapes.Shadow, c.X + 2, c.Y + h * 0.42f, h * 0.8f, h * 0.3f, Color.white);
+                if (chickUnit != null)
+                    SpritePool.Place(chicks.Next(), chickUnit, c.X, c.Y - bob, h * chickAspect, h, Color.white);
+                else
+                    SpritePool.Place(chicks.Next(), Shapes.Circle, c.X, c.Y - bob, c.Radius * 2, c.Radius * 2, Gold);
+            }
+
+            foreach (var b in sim.Bosses)
+            {
+                float r = b.Radius * Depth(b.Y);
+                float bob = Mathf.Abs(Mathf.Sin(b.Walk)) * 4f;
+                SpritePool.Place(shadows.Next(), Shapes.Shadow, b.X + 4, b.Y + r * 0.85f, r * 2.4f, r * 0.9f, Color.white);
+                var tint = Color.Lerp(Color.white, new Color(1, 0.5f, 0.5f), b.HitFlash);
+                SpritePool.Place(bosses.Next(), Shapes.Boss, b.X, b.Y - bob, r * 2.4f, r * 2.4f, tint);
+                // HP bar (the number is drawn in OnGUI)
+                float bw = r * 2.2f, frac = (float)b.Hp / b.MaxHp, by = b.Y - r * 1.45f - bob;
+                SpritePool.Place(bars.Next(), Shapes.White, b.X, by, bw + 4, 10, Shapes.Hex(0x1a1a1a));
+                SpritePool.Place(bars.Next(), Shapes.White, b.X - bw / 2 + bw * frac / 2, by, bw * frac, 6, Shapes.Hex(0xe8322e));
+            }
+
+            DrawHero();
+
+            foreach (var p in particles)
+            {
+                float a = p.Life / p.MaxLife;
+                SpritePool.Place(fx.Next(), Shapes.Circle, p.X, p.Y, p.Size * (0.5f + a * 0.5f), p.Size * (0.5f + a * 0.5f), Shapes.WithAlpha(p.Color, a));
+            }
+
+            defenseLine.color = Shapes.WithAlpha(Shapes.Hex(0xff4040), 0.35f + 0.2f * Mathf.Sin(Time.time * 4));
+
+            shadows.End(); chicks.End(); enemies.End(); bosses.End(); bars.End(); gates.End(); fx.End(); tubes.End();
+        }
+
+        private void DrawGates()
+        {
+            foreach (var g in sim.Gates)
+            {
+                var body = Color.Lerp(Shapes.WithAlpha(Shapes.Hex(0x37d3ff), 0.45f), Shapes.WithAlpha(Color.white, 0.85f), g.Glow);
+                // Glow halo when triggered
+                if (g.Glow > 0)
+                    SpritePool.Place(gates.Next(), Shapes.Rounded, g.X, g.Y, g.Width + 24 * g.Glow, 34 + 16 * g.Glow, Shapes.WithAlpha(Shapes.Hex(0x9ef0ff), 0.35f * g.Glow));
+                SpritePool.Place(gates.Next(), Shapes.Rounded, g.X, g.Y, g.Width, 34, body);
+                // Posts at both ends
+                SpritePool.Place(gates.Next(), Shapes.Rounded, g.X - g.Width / 2, g.Y, 10, 44, Shapes.Hex(0x1f8fc7));
+                SpritePool.Place(gates.Next(), Shapes.Rounded, g.X + g.Width / 2, g.Y, 10, 44, Shapes.Hex(0x1f8fc7));
+            }
+        }
+
+        private void DrawTubes()
+        {
+            float coins = displayedCoins;
+            for (int i = 0; i < TubeCount; i++)
+            {
+                float x = TubeX(i), h = TubeBottom - TubeTop;
+                float fill = Mathf.Clamp01((coins - i * CoinsPerTube) / CoinsPerTube);
+                SpritePool.Place(tubes.Next(), Shapes.Rounded, x, (TubeTop + TubeBottom) / 2, TubeWidth, h, Shapes.WithAlpha(Shapes.Hex(0xbfe6ff), 0.18f));
+                if (fill > 0)
+                {
+                    float fh = (h - 6) * fill;
+                    SpritePool.Place(tubes.Next(), Shapes.White, x, TubeBottom - 3 - fh / 2, TubeWidth - 8, fh, Gold);
+                    SpritePool.Place(tubes.Next(), Shapes.Coin, x, TubeBottom - 3 - fh, TubeWidth - 6, 10, Color.white);
+                }
+                // Glass highlight
+                SpritePool.Place(tubes.Next(), Shapes.White, x - TubeWidth / 2 + 6, (TubeTop + TubeBottom) / 2, 3, h - 16, Shapes.WithAlpha(Color.white, 0.35f));
+            }
+        }
+
+        private void DrawHero()
+        {
+            float x = sim.HeroX, y = Config.HeroY + sim.Recoil * 4;
+            float h = 96, w = chickHero != null ? h * chickHero.bounds.size.x / chickHero.bounds.size.y : 48;
+            float squash = 1 - sim.Recoil * 0.05f;
+            SpritePool.Place(heroShadow, Shapes.Shadow, x + 3, Config.HeroY + h * 0.46f, w * 1.3f, 16, Color.white);
+            if (chickHero != null) SpritePool.Place(hero, chickHero, x, y, w * (2 - squash), h * squash, Color.white);
+            else SpritePool.Place(hero, Shapes.Circle, x, y, 48, 48, Gold);
+            // Muzzle flash above the hero's head
+            muzzle.enabled = sim.Recoil > 0.6f && sim.State == GameState.Playing;
+            if (muzzle.enabled)
+                SpritePool.Place(muzzle, Shapes.Circle, x, Config.HeroY - 50, 22 * sim.Recoil, 22 * sim.Recoil, Shapes.WithAlpha(Shapes.Hex(0xfff3b0), 0.9f));
+        }
+
+        // ---------- HUD (immediate-mode GUI, scaled to the screen) ----------
+
+        private GUIStyle label;
+
+        private void OnGUI()
+        {
+            if (label == null)
+                label = new GUIStyle(GUI.skin.label) { alignment = TextAnchor.MiddleCenter, fontStyle = FontStyle.Bold, wordWrap = false };
+            float unit = Screen.height / (2 * cam.orthographicSize); // screen px per logical px
+
+            // "+1" on the pads
+            for (int i = 0; i < PadCount; i++) Text(60, PadY(i) - 6, "+1", 22, Color.white, unit);
+
+            // Gate multipliers
+            foreach (var g in sim.Gates) Text(g.X, g.Y, "x" + g.Multiplier, 26, Color.white, unit);
+
+            // Boss HP above each boss
+            foreach (var b in sim.Bosses) Text(b.X, b.Y - b.Radius * Depth(b.Y) * 1.45f - 22, b.Hp.ToString(), 26, Color.white, unit);
+
+            // Coins counter over the tubes, wave at the top
+            Text(TubeX(1), TubeTop - 40, Mathf.RoundToInt(displayedCoins).ToString(), 30, Gold, unit);
+            Text(Config.LaneCenter, 34, $"{sim.Level.Name}  ·  Onda {sim.Wave}/{sim.WaveCount}", 22, Color.white, unit);
+
+            if (bannerTimer > 0 && sim.State != GameState.Won && sim.State != GameState.Lost)
+            {
+                float a = Mathf.Clamp01(bannerTimer * 2);
+                Text(Config.LaneCenter, 300, bannerText, 48, Shapes.WithAlpha(Color.white, a), unit);
+            }
+
+            if (sim.State == GameState.Won || sim.State == GameState.Lost)
+            {
+                var full = new Rect(0, 0, Screen.width, Screen.height);
+                var old = GUI.color;
+                GUI.color = new Color(0, 0, 0, 0.6f);
+                GUI.DrawTexture(full, Texture2D.whiteTexture);
+                GUI.color = old;
+                bool won = sim.State == GameState.Won;
+                Text(Config.Width / 2, 360, won ? "Fase concluída!" : "Fim de jogo", 56, won ? Gold : Shapes.Hex(0xff5a4a), unit);
+                Text(Config.Width / 2, 440, $"Moedas: {sim.Coins}   Abates: {sim.Kills}", 26, Color.white, unit);
+                if (Time.unscaledTime - endTime >= 1f)
+                    Text(Config.Width / 2, 540, "Toque para jogar de novo", 28, Color.white, unit);
+            }
+
+            if (paused) Text(Config.Width / 2, Config.Height / 2, "Pausado", 48, Color.white, unit);
+        }
+
+        // Centred text at a logical position, with a dark outline so it reads on any background
+        private void Text(float x, float y, string text, float size, Color color, float unit)
+        {
+            var sp = cam.WorldToScreenPoint(new Vector3(x, -y, 0));
+            float gx = sp.x, gy = Screen.height - sp.y;
+            label.fontSize = Mathf.Max(8, Mathf.RoundToInt(size * unit));
+            var r = new Rect(gx - 400, gy - 100, 800, 200);
+            float o = Mathf.Max(1, 2 * unit);
+            label.normal.textColor = new Color(0, 0, 0, color.a * 0.8f);
+            GUI.Label(new Rect(r.x + o, r.y + o, r.width, r.height), text, label);
+            GUI.Label(new Rect(r.x - o, r.y + o, r.width, r.height), text, label);
+            label.normal.textColor = color;
+            GUI.Label(r, text, label);
+        }
+    }
+}
