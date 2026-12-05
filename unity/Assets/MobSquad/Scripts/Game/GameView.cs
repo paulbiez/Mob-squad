@@ -1,5 +1,6 @@
 // The Unity front end: camera, input, drawing and HUD. All the rules live in
-// Simulation/GameSimulation; this only feeds it the finger and draws its lists.
+// Simulation/GameSimulation; this only feeds it the finger and the high-shot
+// button, and draws its lists.
 //
 // Coordinates: the simulation uses logical pixels on a 540x960 screen with y
 // down; the world is the same with y flipped (world = (x, -y)), and the
@@ -15,7 +16,8 @@ namespace MobSquad.Game
     {
         // ---------- Sorting orders (back to front) ----------
         private const int OrderBackground = 0, OrderLane = 1, OrderRails = 2, OrderSides = 3, OrderGates = 5,
-            OrderShadows = 6, OrderEnemies = 10, OrderChicks = 11, OrderBoss = 12, OrderHero = 15, OrderFx = 20;
+            OrderShadows = 6, OrderEnemies = 10, OrderBolts = 11, OrderBoss = 12, OrderCrows = 13, OrderHighBolts = 14,
+            OrderHero = 15, OrderFx = 20, OrderButton = 25;
 
         private static readonly Color Gold = Shapes.Hex(0xffd23f);
         private static readonly Color PadBlue = Shapes.Hex(0x2f7df6);
@@ -25,9 +27,11 @@ namespace MobSquad.Game
         private SfxSynth sfx;
         private bool paused;
 
-        private Sprite chickUnit, chickHero;
-        private SpritePool shadows, chicks, enemies, bosses, bars, gates, fx, tubes;
-        private SpriteRenderer hero, heroShadow, muzzle, defenseLine;
+        private Sprite chickHero;
+        private SpritePool shadows, bolts, highBolts, enemies, crows, bosses, bars, gates, fx, tubes;
+        private SpriteRenderer hero, heroShadow, muzzle, defenseLine, button, buttonRing, buttonIcon;
+        private readonly HashSet<int> buttonFingers = new HashSet<int>(); // touches that started on the button
+        private bool mouseOnButton;
 
         private readonly List<Particle> particles = new List<Particle>();
         private float displayedCoins;
@@ -44,7 +48,7 @@ namespace MobSquad.Game
         {
             Application.targetFrameRate = 60;
             Screen.sleepTimeout = SleepTimeout.NeverSleep;
-            Input.multiTouchEnabled = false;
+            Input.multiTouchEnabled = true; // one finger drags, another can hold the high-shot button
 
             cam = GetComponent<Camera>();
             cam.orthographic = true;
@@ -53,13 +57,14 @@ namespace MobSquad.Game
             cam.transform.position = new Vector3(Config.Width / 2, -Config.Height / 2, -10);
 
             Shapes.Build();
-            chickUnit = LoadSprite("Sprites/chick/chick-unit");
-            chickHero = LoadSprite("Sprites/chick/chick-hero");
+            chickHero = LoadSprite("Sprites/chick/chick-back");
 
             BuildStatic();
             shadows = new SpritePool("shadow", OrderShadows, transform);
             enemies = new SpritePool("enemy", OrderEnemies, transform);
-            chicks = new SpritePool("chick", OrderChicks, transform);
+            bolts = new SpritePool("bolt", OrderBolts, transform);
+            highBolts = new SpritePool("high-bolt", OrderHighBolts, transform);
+            crows = new SpritePool("crow", OrderCrows, transform);
             bosses = new SpritePool("boss", OrderBoss, transform);
             bars = new SpritePool("bar", OrderBoss + 1, transform);
             gates = new SpritePool("gate", OrderGates, transform);
@@ -68,6 +73,9 @@ namespace MobSquad.Game
             heroShadow = MakeRenderer("hero-shadow", OrderShadows);
             hero = MakeRenderer("hero", OrderHero);
             muzzle = MakeRenderer("muzzle", OrderHero + 1);
+            button = MakeRenderer("high-shot-button", OrderButton);
+            buttonRing = MakeRenderer("high-shot-ring", OrderButton + 1);
+            buttonIcon = MakeRenderer("high-shot-icon", OrderButton + 2);
 
             sfx = new SfxSynth(gameObject);
             sim = new GameSimulation(Levels.Test(), System.Environment.TickCount);
@@ -135,6 +143,10 @@ namespace MobSquad.Game
         private const int CoinsPerTube = 250;
         private static float TubeX(int i) => 448 + i * 34;
 
+        // Bottom-right: hold to fire red bolts high, at the crows
+        private const float ButtonX = 480, ButtonY = 872, ButtonRadius = 44;
+        private static bool OnButton(Vector2 p) => (p - new Vector2(ButtonX, ButtonY)).sqrMagnitude < (ButtonRadius + 14) * (ButtonRadius + 14);
+
         // ---------- Frame ----------
 
         private void Update()
@@ -167,17 +179,41 @@ namespace MobSquad.Game
             return new Vector2(w.x, -w.y);
         }
 
-        // Drag anywhere: the hero follows the finger (or mouse, or arrow keys)
+        // Drag anywhere: the hero follows the finger (or mouse, or arrow keys).
+        // Holding the bottom-right button (or Space / up arrow) fires red bolts high.
         private void ReadInput()
         {
-            if (Input.touchCount > 0)
-                sim.SetTarget(ToLogical(Input.GetTouch(0).position).x);
-            else if (Input.mousePresent && (Input.GetMouseButton(0) || Input.mousePosition != lastMouse))
-                sim.SetTarget(ToLogical(Input.mousePosition).x);
+            bool high = false, dragged = false;
+            for (int i = 0; i < Input.touchCount; i++)
+            {
+                var t = Input.GetTouch(i);
+                var p = ToLogical(t.position);
+                if (t.phase == TouchPhase.Began && OnButton(p)) buttonFingers.Add(t.fingerId);
+                bool onButton = buttonFingers.Contains(t.fingerId);
+                if (t.phase == TouchPhase.Ended || t.phase == TouchPhase.Canceled)
+                {
+                    buttonFingers.Remove(t.fingerId);
+                    continue;
+                }
+                if (onButton) high = true;
+                else if (!dragged) { sim.SetTarget(p.x); dragged = true; }
+            }
+            if (Input.touchCount == 0) buttonFingers.Clear();
+
+            if (!dragged && Input.touchCount == 0 && Input.mousePresent)
+            {
+                var m = ToLogical(Input.mousePosition);
+                if (Input.GetMouseButtonDown(0)) mouseOnButton = OnButton(m);
+                if (!Input.GetMouseButton(0)) mouseOnButton = false;
+                if (mouseOnButton) high = true;
+                else if ((Input.GetMouseButton(0) || Input.mousePosition != lastMouse) && !OnButton(m)) sim.SetTarget(m.x);
+            }
             lastMouse = Input.mousePosition;
 
             float k = Input.GetAxisRaw("Horizontal");
             if (k != 0) sim.SetTarget(sim.TargetX + k * 400 * Time.deltaTime);
+            high |= Input.GetKey(KeyCode.Space) || Input.GetKey(KeyCode.UpArrow) || Input.GetKey(KeyCode.W);
+            sim.HighFire = high;
         }
 
         private Vector3 lastMouse;
@@ -202,8 +238,13 @@ namespace MobSquad.Game
             {
                 switch (e.Kind)
                 {
-                    case EventKind.Shot: sfx.Play("shot", 0.1f); break;
-                    case EventKind.ChickPop:
+                    case EventKind.Shot: sfx.Play(e.Value == 1 ? "zap" : "shot", 0.1f); break;
+                    case EventKind.CrowDown:
+                        Burst(e.X, e.Y, 10, Shapes.Hex(0x20232e), 4.5f, 160);
+                        Burst(e.X, e.Y, 4, Shapes.Hex(0xff3b30), 3f, 120);
+                        sfx.Play("crow");
+                        break;
+                    case EventKind.Pop:
                         Burst(e.X, e.Y, 5, Shapes.Hex(0xff4a3d), 3.5f, 120);
                         Burst(e.X, e.Y, 2, Shapes.Hex(0xffe14a), 3f, 100);
                         sfx.Play("pop");
@@ -213,8 +254,9 @@ namespace MobSquad.Game
                         sfx.Play("hit", 0.06f);
                         break;
                     case EventKind.BossDown:
-                        Burst(e.X, e.Y, 50, Gold, 6f, 320);
-                        Burst(e.X, e.Y, 25, Color.white, 4f, 260);
+                        // A bigger burst for a bigger one (Value = coins, which grow with HP)
+                        Burst(e.X, e.Y, 30 + e.Value, Gold, 6f, 220 + e.Value * 2);
+                        Burst(e.X, e.Y, 15 + e.Value / 2, Color.white, 4f, 200 + e.Value * 2);
                         sfx.Play("boss", 0);
                         ShowBanner($"+{e.Value}");
                         break;
@@ -282,7 +324,7 @@ namespace MobSquad.Game
 
         private void Draw()
         {
-            shadows.Begin(); chicks.Begin(); enemies.Begin(); bosses.Begin(); bars.Begin(); gates.Begin(); fx.Begin(); tubes.Begin();
+            shadows.Begin(); bolts.Begin(); highBolts.Begin(); crows.Begin(); enemies.Begin(); bosses.Begin(); bars.Begin(); gates.Begin(); fx.Begin(); tubes.Begin();
 
             DrawGates();
             DrawTubes();
@@ -295,16 +337,12 @@ namespace MobSquad.Game
                 SpritePool.Place(enemies.Next(), Shapes.Flame, e.X, e.Y - bob, r * 2.3f, r * 2.9f * (1 + 0.06f * Mathf.Sin(e.Walk * 2)), Color.white);
             }
 
-            float chickAspect = chickUnit != null ? chickUnit.bounds.size.x / chickUnit.bounds.size.y : 0.5f;
-            foreach (var c in sim.Chicks)
+            // Blue bolts: low, a small shadow right under them; they flicker by flipping
+            foreach (var c in sim.Bolts)
             {
-                float s = Depth(c.Y), h = c.Radius * 2.8f * s;
-                float bob = Mathf.Abs(Mathf.Sin(c.Walk)) * 2f;
-                SpritePool.Place(shadows.Next(), Shapes.Shadow, c.X + 2, c.Y + h * 0.42f, h * 0.8f, h * 0.3f, Color.white);
-                if (chickUnit != null)
-                    SpritePool.Place(chicks.Next(), chickUnit, c.X, c.Y - bob, h * chickAspect, h, Color.white);
-                else
-                    SpritePool.Place(chicks.Next(), Shapes.Circle, c.X, c.Y - bob, c.Radius * 2, c.Radius * 2, Gold);
+                float s = Depth(c.Y), h = 32 * s, flip = Mathf.Sin(c.Walk * 2.3f) > 0 ? 1 : -1;
+                SpritePool.Place(shadows.Next(), Shapes.Shadow, c.X + 2, c.Y + h * 0.45f, h * 0.35f, h * 0.15f, Shapes.WithAlpha(Color.white, 0.6f));
+                SpritePool.Place(bolts.Next(), Shapes.BoltBlue, c.X, c.Y, h * 0.45f * flip, h, Color.white);
             }
 
             foreach (var b in sim.Bosses)
@@ -320,7 +358,22 @@ namespace MobSquad.Game
                 SpritePool.Place(bars.Next(), Shapes.White, b.X - bw / 2 + bw * frac / 2, by, bw * frac, 6, Shapes.Hex(0xe8322e));
             }
 
+            // Crows and red bolts fly high: bigger, with faint shadows far below them
+            foreach (var c in sim.Crows)
+            {
+                float s = Depth(c.Y), w = c.Radius * 5.6f * s, flap = 0.55f + 0.45f * Mathf.Abs(Mathf.Cos(c.Walk));
+                SpritePool.Place(shadows.Next(), Shapes.Shadow, c.X + 16, c.Y + 34, w * flap * 0.8f, w * 0.25f, Shapes.WithAlpha(Color.white, 0.45f));
+                SpritePool.Place(crows.Next(), Shapes.Crow, c.X, c.Y, w * flap, w * 0.67f, Color.white, c.VX * 0.004f);
+            }
+            foreach (var c in sim.HighBolts)
+            {
+                float s = Depth(c.Y), h = 38 * s, flip = Mathf.Sin(c.Walk * 2.3f) > 0 ? 1 : -1;
+                SpritePool.Place(shadows.Next(), Shapes.Shadow, c.X + 14, c.Y + 34, h * 0.3f, h * 0.12f, Shapes.WithAlpha(Color.white, 0.4f));
+                SpritePool.Place(highBolts.Next(), Shapes.BoltRed, c.X, c.Y, h * 0.45f * flip, h, Color.white);
+            }
+
             DrawHero();
+            DrawButton();
 
             foreach (var p in particles)
             {
@@ -330,7 +383,7 @@ namespace MobSquad.Game
 
             defenseLine.color = Shapes.WithAlpha(Shapes.Hex(0xff4040), 0.35f + 0.2f * Mathf.Sin(Time.time * 4));
 
-            shadows.End(); chicks.End(); enemies.End(); bosses.End(); bars.End(); gates.End(); fx.End(); tubes.End();
+            shadows.End(); bolts.End(); highBolts.End(); crows.End(); enemies.End(); bosses.End(); bars.End(); gates.End(); fx.End(); tubes.End();
         }
 
         private void DrawGates()
@@ -370,15 +423,28 @@ namespace MobSquad.Game
         private void DrawHero()
         {
             float x = sim.HeroX, y = Config.HeroY + sim.Recoil * 4;
-            float h = 96, w = chickHero != null ? h * chickHero.bounds.size.x / chickHero.bounds.size.y : 48;
+            float h = 100, w = chickHero != null ? h * chickHero.bounds.size.x / chickHero.bounds.size.y : 48;
             float squash = 1 - sim.Recoil * 0.05f;
             SpritePool.Place(heroShadow, Shapes.Shadow, x + 3, Config.HeroY + h * 0.46f, w * 1.3f, 16, Color.white);
             if (chickHero != null) SpritePool.Place(hero, chickHero, x, y, w * (2 - squash), h * squash, Color.white);
             else SpritePool.Place(hero, Shapes.Circle, x, y, 48, 48, Gold);
-            // Muzzle flash above the hero's head
+            // Spark at the tip of the staff, blue or red like the bolts it fires
             muzzle.enabled = sim.Recoil > 0.6f && sim.State == GameState.Playing;
             if (muzzle.enabled)
-                SpritePool.Place(muzzle, Shapes.Circle, x, Config.HeroY - 50, 22 * sim.Recoil, 22 * sim.Recoil, Shapes.WithAlpha(Shapes.Hex(0xfff3b0), 0.9f));
+                SpritePool.Place(muzzle, Shapes.Circle, sim.MuzzleX, Config.MuzzleY + sim.Recoil * 4, 22 * sim.Recoil, 22 * sim.Recoil,
+                    Shapes.WithAlpha(Shapes.Hex(sim.HighFire ? 0xff8a7a : 0x9fd4ff), 0.9f));
+        }
+
+        private void DrawButton()
+        {
+            bool held = sim.HighFire && sim.State != GameState.Won && sim.State != GameState.Lost;
+            float r = ButtonRadius * (held ? 0.92f : 1f);
+            SpritePool.Place(button, Shapes.Circle, ButtonX, ButtonY, r * 2, r * 2,
+                held ? Shapes.Hex(0xff5a4a) : Shapes.WithAlpha(Shapes.Hex(0xb3261e), 0.85f));
+            SpritePool.Place(buttonRing, Shapes.Ring, ButtonX, ButtonY, r * 2.1f, r * 2.1f, Shapes.WithAlpha(Color.white, held ? 1f : 0.7f));
+            // The bolt icon points up and leans: "shoot high"
+            SpritePool.Place(buttonIcon, Shapes.BoltRed, ButtonX, ButtonY - 2, r * 0.75f, r * 1.6f, Color.white, 0.25f);
+            buttonIcon.color = held ? Color.white : new Color(1, 0.85f, 0.85f);
         }
 
         // ---------- HUD (immediate-mode GUI, scaled to the screen) ----------
@@ -398,7 +464,11 @@ namespace MobSquad.Game
             foreach (var g in sim.Gates) Text(g.X, g.Y, "x" + g.Multiplier, 26, Color.white, unit);
 
             // Boss HP above each boss
-            foreach (var b in sim.Bosses) Text(b.X, b.Y - b.Radius * Depth(b.Y) * 1.45f - 22, b.Hp.ToString(), 26, Color.white, unit);
+            foreach (var b in sim.Bosses)
+            {
+                float size = Mathf.Clamp(b.Radius * 0.5f, 22, 40);
+                Text(b.X, b.Y - b.Radius * Depth(b.Y) * 1.45f - size * 0.8f, b.Hp.ToString(), size, Color.white, unit);
+            }
 
             // Coins counter over the tubes, wave at the top
             Text(TubeX(1), TubeTop - 40, Mathf.RoundToInt(displayedCoins).ToString(), 30, Gold, unit);

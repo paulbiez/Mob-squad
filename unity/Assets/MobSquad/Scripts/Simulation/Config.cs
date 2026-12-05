@@ -1,5 +1,7 @@
 // Tuning constants. Everything is in logical pixels on a 540x960 portrait
 // screen, y pointing down, time in seconds.
+using System;
+
 namespace MobSquad.Simulation
 {
     public static class Config
@@ -11,28 +13,47 @@ namespace MobSquad.Simulation
         public const float LaneRight = 420f;  // right rail (the coin tubes are to its right)
         public const float LaneCenter = (LaneLeft + LaneRight) / 2f;
 
-        // ---------- Hero (the chick at the bottom) ----------
+        // ---------- Hero (the chick at the bottom, seen from behind) ----------
         public const float HeroY = 880f;        // where the hero stands
         public const float DefenseLineY = 830f; // an enemy touching this line ends the game
         public const float HeroEase = 12f;      // lerp speed towards the finger (per second)
-        public const float HeroMargin = 18f;    // keeps the hero inside the rails
+        // The bolts leave from the tip of the chick's staff (right of its body)
+        public const float MuzzleOffsetX = 22f;
+        public const float MuzzleY = HeroY - 32f;
+        // The hero may lean over the left rail a bit, so the staff still covers the whole lane
+        public const float HeroMinX = LaneLeft + 8f;
+        public const float HeroMaxX = LaneRight - MuzzleOffsetX - 8f;
 
         // ---------- Shooting ----------
+        // Blue bolts fly low and straight: they go through the gates and hit what walks.
         public const float FireInterval = 0.12f;
-        public const float ChickSpeed = 300f;   // upward speed of a launched chick
-        public const float ChickSpread = 40f;   // max sideways speed at launch
-        public const int MaxChicks = 900;       // hard cap so a lucky gate chain can't stall a phone
+        public const float BoltSpeed = 300f;    // upward speed of a blue bolt
+        public const float BoltSpread = 40f;    // max sideways speed at launch
+        public const int MaxBolts = 900;        // hard cap so a lucky gate chain can't stall a phone
+        // Red bolts fly high (while the button is held): over the gates and the walkers,
+        // they only hit what flies.
+        public const float HighFireInterval = 0.09f;
+        public const float HighBoltSpeed = 480f;
+        public const float HighBoltSpread = 14f;
 
         // ---------- Units ----------
-        public const float ChickRadius = 8f;
+        public const float BoltRadius = 8f;
+        public const float HighBoltRadius = 8f;
         public const float EnemyRadius = 9f;
-        public const float BossRadius = 34f;
         public const float EnemySpeed = 58f;
-        public const float BossSpeed = 22f;
+        public const float CrowRadius = 13f;
+        public const float CrowSpeed = 62f;
+        public const float CrowSway = 45f;      // max sideways speed of a crow's zigzag
+        public const float CrowSwayRate = 2.2f; // zigzag frequency (radians per second)
+
+        // Big ones grow with their HP: 200 is medium, 500 is a giant that fills most of the lane
+        public static float BossRadius(int hp) => Math.Min(95f, 14f + hp * 0.152f);
+        public static float BossSpeed(int hp) => Math.Max(12f, 28f - hp * 0.026f);
 
         // ---------- Swarm physics ----------
         public const float SeparationStrength = 0.35f; // fraction of the overlap fixed per step
         public const float MaxPush = 2.5f;             // cap on the push in one step (px)
+        public const float BossShove = 4f;             // how hard a big one shoves the small ones aside (px per step)
         public const float SideDamping = 3f;           // how fast sideways speed fades (per second)
 
         // ---------- Gates ----------
@@ -41,7 +62,8 @@ namespace MobSquad.Simulation
 
         // ---------- Rewards ----------
         public const int CoinsPerKill = 1;
-        public const int CoinsPerBoss = 50;
+        public const int CoinsPerCrow = 3;
+        public static int BossCoins(int hp) => Math.Max(10, hp / 5);
 
         // ---------- Time ----------
         public const float MaxStep = 1f / 30f;  // ~33 ms: a hitch can't teleport units

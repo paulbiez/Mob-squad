@@ -1,20 +1,28 @@
 # Mob Squad: o jogo em Unity
 
 MVP do jogo descrito no [README](../README.md) da raiz (estilo "Mob Control"),
-com **uma fase de teste**. O jogador é o pintinho amarelo em pixel art
-(`art-source/image/chick`). Feito do mesmo jeito que o Breakitthru: projeto
+com **uma fase de teste**. O jogador é o pintinho amarelo em pixel art, visto de
+costas, de boné e cajado (`art-source/image/chick/chick-back.png`). Feito do mesmo jeito que o Breakitthru: projeto
 Unity **6000.6.7f1**, construído em linha de comando pelo `build.ps1`, saída em
 APK Android.
 
 ## Como se joga
 
 - Arraste o dedo (ou o mouse, ou ← →) para mover o pintinho na base da pista.
-- Ele dispara pintinhos sem parar. Cada portão `x2`/`x3` que um pintinho
-  atravessa o multiplica (uma vez por portão; os clones herdam isso).
-- Pintinho que encosta num inimigo vermelho: os dois somem e você ganha 1 moeda.
-- O chefe (grandão amarelo com chifres) perde 1 HP por pintinho; vale 50 moedas.
-- Se um inimigo chegar à linha vermelha, é fim de jogo. Vença as 3 ondas
-  (a última tem o chefe) para concluir a fase. Toque para jogar de novo.
+- O cajado dispara sem parar pequenos **raios azuis**, retos e baixos. Cada
+  portão `x2`/`x3` que um raio atravessa o multiplica (uma vez por portão; os
+  clones herdam isso).
+- Raio azul que encosta num inimigo vermelho: os dois somem e você ganha 1 moeda.
+- Os grandões amarelos com chifres perdem 1 HP por raio azul. O tamanho cresce
+  com o HP: o de **200** é médio, o de **500** é um gigante que ocupa boa parte da
+  pista (e anda mais devagar). Valem HP/5 moedas e empurram os vermelhos para o lado.
+- **Corvos** vêm voando em zigue-zague por cima de tudo: o raio azul passa por
+  baixo deles. Segure o **botão vermelho no canto inferior direito** (ou Espaço /
+  ↑ no PC) para disparar **raios vermelhos no alto**, que só acertam os corvos
+  (passam por cima dos portões e dos vermelhos). Enquanto segura, não sai raio
+  azul. Corvo vale 3 moedas. Dá para arrastar com um dedo e segurar o botão com outro.
+- Se um inimigo ou corvo chegar à linha vermelha, é fim de jogo. Vença as 3
+  ondas (a última tem o gigante de 500) para concluir a fase. Toque para jogar de novo.
 
 ## Como gerar o APK
 
@@ -59,23 +67,29 @@ unity/
 └── Tools/                    sync-assets.mjs (copia a arte), make-icon.py
 ```
 
-Inimigos, chefe, pista, portões, blocos "+1" e tubos de moedas são desenhados
-em código (`Shapes.cs`); só o pintinho vem de imagem. Os sons também são
+Raios, inimigos, corvos, grandões, pista, portões, botão, blocos "+1" e tubos
+de moedas são desenhados em código (`Shapes.cs`); só o pintinho vem de imagem
+(`chick-back.png` no jogo, `chick-hero.png` no ícone; os `*-source.png` são os
+originais em tamanho cheio e não vão para o jogo). Os sons também são
 sintetizados (`SfxSynth.cs`).
 
 ## Ajustes
 
 - Dificuldade e números: `Scripts/Simulation/Config.cs` (velocidades, cadência de
-  tiro, raio das unidades, limite de 900 pintinhos, moedas por abate).
+  tiro azul e vermelho, raio das unidades, corvos, tamanho e velocidade dos
+  grandões por HP, limite de 900 raios, moedas por abate).
 - A fase: `Scripts/Simulation/Level.cs` (portões e ondas: quantos inimigos, em
-  quantas colunas, quando entram, HP do chefe).
+  quantas colunas, quando entram, HP dos grandões, quantos corvos).
 
 ## Testes
 
 `Tests/EditMode/SimulationTests.cs` roda as regras sem a Unity: portão multiplica
 uma vez só e clones não repetem, portões em cadeia (x3 e depois x2 = 6), portões
-oscilam, pintinho e inimigo se destroem e pagam a moeda, chefe perde 1 HP por
-pintinho e some em 0, inimigo na linha encerra o jogo, a multidão se espalha sem
-sair da pista, pico de lag é limitado a 33 ms, limite de pintinhos, e a própria
-fase de teste: um bot que segue o inimigo mais perto vence em 3 sementes, e
-ficar parado num canto perde.
+oscilam, raio e inimigo se destroem e pagam a moeda, grandão perde 1 HP por raio
+e some em 0, raio vermelho derruba corvo, azul não acerta corvo e vermelho não
+acerta inimigo, portão não multiplica raio vermelho, o botão troca azul por
+vermelho, corvo na linha encerra o jogo, o de 500 é bem maior que o de 200 e
+empurra os vermelhos, inimigo na linha encerra o jogo, a multidão se espalha sem
+sair da pista, pico de lag é limitado a 33 ms, limite de raios, e a própria fase
+de teste: um bot que atira nos corvos e segue o inimigo mais perto vence em 3
+sementes, e ficar parado num canto perde.

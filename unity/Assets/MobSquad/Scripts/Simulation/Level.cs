@@ -8,14 +8,16 @@ namespace MobSquad.Simulation
         public float CenterX, Y, Width, Amplitude, Speed, Phase;
     }
 
-    // A formation of enemies entering from the top, Time seconds after the wave starts.
-    // With BossHp > 0 a boss walks in the middle of the formation.
+    // What enters from the top, Time seconds after the wave starts:
+    // a formation of Count red walkers in Columns, a big one in the middle of it
+    // when BossHp > 0 (200 is medium, 500 a giant), and Crows flying in a loose line.
     public sealed class SpawnGroup
     {
         public float Time;
         public int Count;
         public int Columns;
         public int BossHp;
+        public int Crows;
     }
 
     public sealed class WaveDef
@@ -42,26 +44,31 @@ namespace MobSquad.Simulation
             },
             Waves = new[]
             {
-                // 1: a gentle start
+                // 1: a gentle start, the first crows and a medium one
                 new WaveDef { Groups = new[]
                 {
                     new SpawnGroup { Time = 0, Count = 24, Columns = 6 },
                     new SpawnGroup { Time = 4, Count = 36, Columns = 6 },
-                    new SpawnGroup { Time = 8, Count = 48, Columns = 8 },
+                    new SpawnGroup { Time = 6, Crows = 3 },
+                    new SpawnGroup { Time = 10, Count = 30, Columns = 10, BossHp = 200 },
                 } },
-                // 2: bigger, wider formations
+                // 2: wider formations, two medium ones, more crows
                 new WaveDef { Groups = new[]
                 {
                     new SpawnGroup { Time = 0, Count = 50, Columns = 10 },
-                    new SpawnGroup { Time = 4, Count = 70, Columns = 6 },
-                    new SpawnGroup { Time = 8, Count = 90, Columns = 10 },
+                    new SpawnGroup { Time = 3, Crows = 5 },
+                    new SpawnGroup { Time = 5, Count = 40, Columns = 10, BossHp = 200 },
+                    new SpawnGroup { Time = 11, Crows = 5 },
+                    new SpawnGroup { Time = 13, Count = 50, Columns = 10, BossHp = 200 },
                 } },
-                // 3: the boss, surrounded by red units
+                // 3: the giant (500), with a medium escort and crows overhead
                 new WaveDef { Groups = new[]
                 {
                     new SpawnGroup { Time = 0, Count = 60, Columns = 10 },
-                    new SpawnGroup { Time = 5, Count = 60, Columns = 12, BossHp = 250 },
-                    new SpawnGroup { Time = 11, Count = 100, Columns = 12 },
+                    new SpawnGroup { Time = 3, Crows = 6 },
+                    new SpawnGroup { Time = 6, Count = 40, Columns = 12, BossHp = 500 },
+                    new SpawnGroup { Time = 12, Crows = 6 },
+                    new SpawnGroup { Time = 16, Count = 60, Columns = 12, BossHp = 200 },
                 } },
             }
         };

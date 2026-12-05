@@ -1,13 +1,16 @@
 // The whole game, in plain C# with no Unity dependency, so it runs in tests.
-// The Unity front end (Game/GameView) only feeds it the finger's x, calls
-// Step every frame and draws what is in the lists.
+// The Unity front end (Game/GameView) only feeds it the finger's x and the
+// high-shot button, calls Step every frame and draws what is in the lists.
 //
 // One Step:
-//   1. hero eases towards the finger, auto-fire launches chicks
-//   2. waves spawn enemy formations
-//   3. gates move; chicks crossing a gate are cloned (once per gate)
-//   4. everything moves, the swarm spreads out (separation via SpatialGrid)
-//   5. collisions: chick vs enemy (both die), chick vs boss (boss loses 1 HP)
+//   1. hero eases towards the finger and fires: blue bolts, or red high bolts
+//      while the button is held
+//   2. waves spawn walker formations, big ones and crows
+//   3. gates move; blue bolts crossing a gate are cloned (once per gate)
+//   4. everything moves, the crowds spread out (separation via SpatialGrid),
+//      big ones shove the walkers aside
+//   5. collisions: blue vs walker (both die), blue vs big one (it loses 1 HP),
+//      red vs crow (both die)
 //   6. win/lose checks, then dead units are removed in one pass
 using System;
 using System.Collections.Generic;
@@ -19,8 +22,10 @@ namespace MobSquad.Simulation
     public sealed class GameSimulation
     {
         public readonly LevelDef Level;
-        public readonly List<Unit> Chicks = new List<Unit>();
+        public readonly List<Unit> Bolts = new List<Unit>();      // blue, low
+        public readonly List<Unit> HighBolts = new List<Unit>();  // red, high
         public readonly List<Unit> Enemies = new List<Unit>();
+        public readonly List<Unit> Crows = new List<Unit>();
         public readonly List<Unit> Bosses = new List<Unit>();
         public readonly List<Gate> Gates = new List<Gate>();
         // Things that happened during the last Step, for sounds and particles
@@ -36,9 +41,15 @@ namespace MobSquad.Simulation
         public float TargetX { get; private set; }
         public float Recoil { get; private set; }      // 1 right after a shot, fades out
         public bool AutoFire = true;
+        // Held down by the button in the bottom-right corner: the hero fires red
+        // high bolts (at crows) instead of blue ones
+        public bool HighFire;
 
+        public float MuzzleX => Clamp(HeroX + Config.MuzzleOffsetX, Config.LaneLeft + Config.BoltRadius, Config.LaneRight - Config.BoltRadius);
+
+        private readonly List<Unit>[] allUnits;
         private readonly Stack<Unit> pool = new Stack<Unit>();
-        private readonly SpatialGrid chickGrid;
+        private readonly SpatialGrid boltGrid;
         private readonly SpatialGrid enemyGrid;
         private Random rng;
         private readonly int seed;
@@ -51,16 +62,17 @@ namespace MobSquad.Simulation
         {
             Level = level ?? Levels.Test();
             this.seed = seed;
-            float maxR = Math.Max(Config.ChickRadius, Config.EnemyRadius);
+            allUnits = new[] { Bolts, HighBolts, Enemies, Crows, Bosses };
+            float maxR = Math.Max(Config.BoltRadius, Config.EnemyRadius);
             // Cell ≈ 2x unit radius, so a unit's neighbours are always in the 3x3 cells around it
-            chickGrid = new SpatialGrid(maxR * 2, Config.LaneLeft, -600, Config.LaneRight, Config.Height + 40);
+            boltGrid = new SpatialGrid(maxR * 2, Config.LaneLeft, -600, Config.LaneRight, Config.Height + 40);
             enemyGrid = new SpatialGrid(maxR * 2, Config.LaneLeft, -600, Config.LaneRight, Config.Height + 40);
             Restart();
         }
 
         public void Restart()
         {
-            foreach (var list in new[] { Chicks, Enemies, Bosses })
+            foreach (var list in allUnits)
             {
                 foreach (var u in list) pool.Push(u);
                 list.Clear();
@@ -83,6 +95,7 @@ namespace MobSquad.Simulation
             HeroX = TargetX = Config.LaneCenter;
             Recoil = 0;
             fireTimer = 0;
+            HighFire = false;
             State = GameState.Playing;
             Wave = 0;
             StartWave(1);
@@ -91,7 +104,7 @@ namespace MobSquad.Simulation
         // Where the player's finger is (logical x); the hero eases towards it
         public void SetTarget(float x)
         {
-            TargetX = Clamp(x, Config.LaneLeft + Config.HeroMargin, Config.LaneRight - Config.HeroMargin);
+            TargetX = Clamp(x, Config.HeroMinX, Config.HeroMaxX);
         }
 
         public void Step(float dt)
@@ -106,14 +119,13 @@ namespace MobSquad.Simulation
             UpdateWaves(dt);
             UpdateGates(dt);
             MoveUnits(dt);
-            Separate(Chicks, chickGrid);
+            Separate(Bolts, boltGrid);
             Separate(Enemies, enemyGrid);
+            ShoveAside();
             PassGates();
             Collide();
             CheckEnd();
-            RemoveDead(Chicks);
-            RemoveDead(Enemies);
-            RemoveDead(Bosses);
+            foreach (var list in allUnits) RemoveDead(list);
         }
 
         // ---------- Hero and shooting ----------
@@ -126,28 +138,47 @@ namespace MobSquad.Simulation
             fireTimer -= dt;
             while (fireTimer <= 0)
             {
-                fireTimer += Config.FireInterval;
-                int n = 1 + rng.Next(2); // 1-2 chicks per shot
-                for (int i = 0; i < n; i++)
+                float x = MuzzleX;
+                if (HighFire)
                 {
-                    var c = SpawnChick(HeroX + Range(-8, 8), Config.HeroY - 40 + Range(-4, 4), 0);
-                    if (c == null) break;
-                    c.VX = Range(-Config.ChickSpread, Config.ChickSpread);
+                    fireTimer += Config.HighFireInterval;
+                    var h = SpawnHighBolt(x + Range(-4, 4), Config.MuzzleY);
+                    h.VX = Range(-Config.HighBoltSpread, Config.HighBoltSpread);
+                }
+                else
+                {
+                    fireTimer += Config.FireInterval;
+                    int n = 1 + rng.Next(2); // 1-2 bolts per shot
+                    for (int i = 0; i < n; i++)
+                    {
+                        var c = SpawnBolt(x + Range(-6, 6), Config.MuzzleY + Range(-4, 4), 0);
+                        if (c == null) break;
+                        c.VX = Range(-Config.BoltSpread, Config.BoltSpread);
+                    }
                 }
                 Recoil = 1;
-                Events.Add(new GameEvent(EventKind.Shot, HeroX, Config.HeroY - 40));
+                Events.Add(new GameEvent(EventKind.Shot, x, Config.MuzzleY, HighFire ? 1 : 0));
             }
         }
 
-        public Unit SpawnChick(float x, float y, int passedGates)
+        public Unit SpawnBolt(float x, float y, int passedGates)
         {
-            if (Chicks.Count >= Config.MaxChicks) return null;
-            var c = Take(UnitKind.Chick, x, y, Config.ChickRadius);
-            c.VY = -Config.ChickSpeed;
+            if (Bolts.Count >= Config.MaxBolts) return null;
+            var c = Take(UnitKind.Bolt, x, y, Config.BoltRadius);
+            c.VY = -Config.BoltSpeed;
             c.PassedGates = passedGates;
             c.Walk = (float)rng.NextDouble() * 6.283f;
-            Chicks.Add(c);
+            Bolts.Add(c);
             return c;
+        }
+
+        public Unit SpawnHighBolt(float x, float y)
+        {
+            var h = Take(UnitKind.HighBolt, x, y, Config.HighBoltRadius);
+            h.VY = -Config.HighBoltSpeed;
+            h.Walk = (float)rng.NextDouble() * 6.283f;
+            HighBolts.Add(h);
+            return h;
         }
 
         public Unit SpawnEnemy(float x, float y)
@@ -159,10 +190,19 @@ namespace MobSquad.Simulation
             return e;
         }
 
+        public Unit SpawnCrow(float x, float y)
+        {
+            var c = Take(UnitKind.Crow, x, y, Config.CrowRadius);
+            c.VY = Config.CrowSpeed;
+            c.Walk = (float)rng.NextDouble() * 6.283f;
+            Crows.Add(c);
+            return c;
+        }
+
         public Unit SpawnBoss(float x, float y, int hp)
         {
-            var b = Take(UnitKind.Boss, x, y, Config.BossRadius);
-            b.VY = Config.BossSpeed;
+            var b = Take(UnitKind.Boss, x, y, Config.BossRadius(hp));
+            b.VY = Config.BossSpeed(hp);
             b.Hp = b.MaxHp = hp;
             Bosses.Add(b);
             return b;
@@ -202,24 +242,38 @@ namespace MobSquad.Simulation
 
         public bool WaveFullySpawned => State == GameState.Playing && nextGroup >= Level.Waves[Wave - 1].Groups.Length;
 
-        // A block of Columns x rows red units entering from above the screen, at a random x
+        // A block of Columns x rows red units entering from above the screen at a random x,
+        // a big one in its middle, and crows in a loose staggered line
         private void SpawnGroup(SpawnGroup g)
         {
             const float spacing = 2 * Config.EnemyRadius + 3;
+            const float top = -30;
             int cols = Math.Max(1, g.Columns);
             int rows = (g.Count + cols - 1) / cols;
-            float width = (cols - 1) * spacing;
-            float half = width / 2 + Config.EnemyRadius;
-            float cx = Range(Config.LaneLeft + half, Config.LaneRight - half);
-            if (Config.LaneRight - Config.LaneLeft < 2 * half) cx = Config.LaneCenter;
-            float top = -30;
-            for (int i = 0; i < g.Count; i++)
+            if (g.Count > 0)
             {
-                int col = i % cols, row = i / cols;
-                SpawnEnemy(cx - width / 2 + col * spacing + Range(-2, 2), top - row * spacing + Range(-2, 2));
+                float width = (cols - 1) * spacing;
+                float half = width / 2 + Config.EnemyRadius;
+                float cx = Range(Config.LaneLeft + half, Config.LaneRight - half);
+                if (Config.LaneRight - Config.LaneLeft < 2 * half) cx = Config.LaneCenter;
+                for (int i = 0; i < g.Count; i++)
+                {
+                    int col = i % cols, row = i / cols;
+                    SpawnEnemy(cx - width / 2 + col * spacing + Range(-2, 2), top - row * spacing + Range(-2, 2));
+                }
             }
             if (g.BossHp > 0)
-                SpawnBoss(Config.LaneCenter, top - rows * spacing / 2, g.BossHp);
+            {
+                // In the middle of the formation, but fully above the screen however big it is
+                float r = Config.BossRadius(g.BossHp);
+                SpawnBoss(Config.LaneCenter, Math.Min(top - rows * spacing / 2, -r - 10), g.BossHp);
+            }
+            for (int i = 0; i < g.Crows; i++)
+            {
+                float slot = (i + 0.5f) / g.Crows;
+                float x = Config.LaneLeft + 30 + slot * (Config.LaneRight - Config.LaneLeft - 60) + Range(-12, 12);
+                SpawnCrow(x, top - 20 - i % 2 * 50 - Range(0, 30));
+            }
         }
 
         // ---------- Gates ----------
@@ -233,15 +287,15 @@ namespace MobSquad.Simulation
             }
         }
 
-        // A chick overlapping a gate it hasn't been through spawns (Multiplier - 1)
+        // A blue bolt overlapping a gate it hasn't been through spawns (Multiplier - 1)
         // clones next to it. The clones carry the same PassedGates bits, so neither
-        // they nor the original can trigger that gate again.
+        // they nor the original can trigger that gate again. Red bolts fly over the gates.
         private void PassGates()
         {
-            int count = Chicks.Count; // clones added below are checked from the next step
+            int count = Bolts.Count; // clones added below are checked from the next step
             for (int i = 0; i < count; i++)
             {
-                var c = Chicks[i];
+                var c = Bolts[i];
                 if (c.Dead) continue;
                 foreach (var g in Gates)
                 {
@@ -252,11 +306,11 @@ namespace MobSquad.Simulation
                     c.PassedGates |= bit;
                     for (int k = 1; k < g.Multiplier; k++)
                     {
-                        var clone = SpawnChick(
+                        var clone = SpawnBolt(
                             Clamp(c.X + Range(-Config.CloneJitter, Config.CloneJitter), Config.LaneLeft + c.Radius, Config.LaneRight - c.Radius),
                             c.Y + Range(-Config.CloneJitter / 2, Config.CloneJitter / 2), c.PassedGates);
                         if (clone == null) break;
-                        clone.VX = Range(-Config.ChickSpread, Config.ChickSpread);
+                        clone.VX = Range(-Config.BoltSpread, Config.BoltSpread);
                     }
                     if (g.Glow < 0.5f) Events.Add(new GameEvent(EventKind.GateTriggered, g.X, g.Y, g.Index));
                     g.Glow = 1;
@@ -268,25 +322,39 @@ namespace MobSquad.Simulation
 
         private void MoveUnits(float dt)
         {
-            float damp = Math.Max(0, 1 - Config.SideDamping * dt);
-            foreach (var c in Chicks)
-            {
-                c.X += c.VX * dt;
-                c.Y += c.VY * dt;
-                c.VX *= damp;
-                c.Walk += dt * 14;
-                if (c.Y < -c.Radius * 2) c.Dead = true; // left the top of the lane
-            }
+            MoveBolts(Bolts, dt);
+            MoveBolts(HighBolts, dt);
             foreach (var e in Enemies)
             {
                 e.Y += e.VY * dt;
                 e.Walk += dt * 10;
+            }
+            foreach (var c in Crows)
+            {
+                // Zigzag down; Walk is the flap phase, the sway follows it more slowly
+                c.Walk += dt * 12;
+                c.VX = (float)Math.Sin(c.Walk * (Config.CrowSwayRate / 12)) * Config.CrowSway;
+                c.X = Clamp(c.X + c.VX * dt, Config.LaneLeft + c.Radius, Config.LaneRight - c.Radius);
+                c.Y += c.VY * dt;
             }
             foreach (var b in Bosses)
             {
                 b.Y += b.VY * dt;
                 b.Walk += dt * 5;
                 b.HitFlash = Math.Max(0, b.HitFlash - dt * 8);
+            }
+        }
+
+        private static void MoveBolts(List<Unit> list, float dt)
+        {
+            float damp = Math.Max(0, 1 - Config.SideDamping * dt);
+            foreach (var c in list)
+            {
+                c.X = Clamp(c.X + c.VX * dt, Config.LaneLeft + c.Radius, Config.LaneRight - c.Radius);
+                c.Y += c.VY * dt;
+                c.VX *= damp;
+                c.Walk += dt * 14;
+                if (c.Y < -c.Radius * 2) c.Dead = true; // left the top of the lane
             }
         }
 
@@ -335,16 +403,34 @@ namespace MobSquad.Simulation
             }
         }
 
+        // Walkers caught under a big one are shoved out of its way, so it stays readable
+        // and the crowd flows around it (few bosses x a few hundred walkers: cheap)
+        private void ShoveAside()
+        {
+            foreach (var b in Bosses)
+            foreach (var e in Enemies)
+            {
+                float dx = e.X - b.X, dy = e.Y - b.Y, min = b.Radius * 0.85f + e.Radius;
+                float d2 = dx * dx + dy * dy;
+                if (d2 >= min * min) continue;
+                float d = (float)Math.Sqrt(d2);
+                if (d < 0.001f) { dx = 1; dy = 0; d = 1; }
+                float push = Math.Min(Config.BossShove, min - d);
+                e.X = Clamp(e.X + dx / d * push, Config.LaneLeft + e.Radius, Config.LaneRight - e.Radius);
+                e.Y += dy / d * push;
+            }
+        }
+
         // ---------- Combat ----------
 
         private void Collide()
         {
             enemyGrid.Build(Enemies);
-            foreach (var c in Chicks)
+            foreach (var c in Bolts)
             {
                 if (c.Dead) continue;
 
-                // Chick vs red: both pop
+                // Blue vs red walker: both pop
                 int cx = enemyGrid.CellX(c.X), cy = enemyGrid.CellY(c.Y);
                 for (int y = Math.Max(0, cy - 1); y <= Math.Min(enemyGrid.Rows - 1, cy + 1) && !c.Dead; y++)
                 for (int x = Math.Max(0, cx - 1); x <= Math.Min(enemyGrid.Cols - 1, cx + 1) && !c.Dead; x++)
@@ -356,13 +442,13 @@ namespace MobSquad.Simulation
                         c.Dead = e.Dead = true;
                         Coins += Config.CoinsPerKill;
                         Kills++;
-                        Events.Add(new GameEvent(EventKind.ChickPop, e.X, e.Y));
+                        Events.Add(new GameEvent(EventKind.Pop, e.X, e.Y));
                         break;
                     }
                 }
                 if (c.Dead) continue;
 
-                // Chick vs boss: the chick is used up, the boss loses 1 HP
+                // Blue vs big one: the bolt is used up, the big one loses 1 HP
                 foreach (var b in Bosses)
                 {
                     if (b.Dead || !Touch(c, b)) continue;
@@ -373,10 +459,26 @@ namespace MobSquad.Simulation
                     if (b.Hp <= 0)
                     {
                         b.Dead = true;
-                        Coins += Config.CoinsPerBoss;
+                        int coins = Config.BossCoins(b.MaxHp);
+                        Coins += coins;
                         Kills++;
-                        Events.Add(new GameEvent(EventKind.BossDown, b.X, b.Y, Config.CoinsPerBoss));
+                        Events.Add(new GameEvent(EventKind.BossDown, b.X, b.Y, coins));
                     }
+                    break;
+                }
+            }
+
+            // Red high bolt vs crow (only a handful of each: no grid needed)
+            foreach (var h in HighBolts)
+            {
+                if (h.Dead) continue;
+                foreach (var crow in Crows)
+                {
+                    if (crow.Dead || !Touch(h, crow)) continue;
+                    h.Dead = crow.Dead = true;
+                    Coins += Config.CoinsPerCrow;
+                    Kills++;
+                    Events.Add(new GameEvent(EventKind.CrowDown, crow.X, crow.Y, Config.CoinsPerCrow));
                     break;
                 }
             }
@@ -392,10 +494,10 @@ namespace MobSquad.Simulation
 
         private void CheckEnd()
         {
-            if (ReachedLine(Enemies) || ReachedLine(Bosses)) return;
+            if (ReachedLine(Enemies) || ReachedLine(Bosses) || ReachedLine(Crows)) return;
 
             if (State != GameState.Playing || !WaveFullySpawned) return;
-            if (AnyAlive(Enemies) || AnyAlive(Bosses)) return;
+            if (AnyAlive(Enemies) || AnyAlive(Bosses) || AnyAlive(Crows)) return;
             if (Wave >= WaveCount)
             {
                 State = GameState.Won;

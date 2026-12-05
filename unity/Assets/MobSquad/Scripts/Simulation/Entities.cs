@@ -2,7 +2,14 @@
 // reused, so they are classes with Reset rather than new objects per spawn.
 namespace MobSquad.Simulation
 {
-    public enum UnitKind { Chick, Enemy, Boss }
+    public enum UnitKind
+    {
+        Bolt,      // blue lightning: low and straight, multiplied by gates
+        HighBolt,  // red lightning: fired high, only hits crows
+        Enemy,     // red walker
+        Crow,      // flies down over the gates; only red bolts reach it
+        Boss       // big walker with HP; size grows with HP
+    }
 
     public sealed class Unit
     {
@@ -12,9 +19,9 @@ namespace MobSquad.Simulation
         public float Radius;
         public int Hp, MaxHp;      // bosses only
         public float HitFlash;     // bosses: 1 when hit, fades out
-        public float Walk;         // phase of the bouncy walk animation
-        // Bit i set = this chick already went through gate i (clones inherit it,
-        // so a gate can multiply a chick only once)
+        public float Walk;         // phase of the walk / flap / flicker animation
+        // Bit i set = this bolt already went through gate i (clones inherit it,
+        // so a gate can multiply a bolt only once)
         public int PassedGates;
         public bool Dead;
         // Push accumulated by the separation pass this step
@@ -44,13 +51,14 @@ namespace MobSquad.Simulation
         public float Width;
         public float Amplitude, Speed, Phase;
         public float X;            // current centre, updated every step
-        public float Glow;         // 1 when a chick goes through, fades out
+        public float Glow;         // 1 when a bolt goes through, fades out
     }
 
     public enum EventKind
     {
-        Shot,          // X, Y: muzzle
-        ChickPop,      // a chick and an enemy destroyed each other
+        Shot,          // X, Y: muzzle; Value: 1 for a red high shot
+        Pop,           // a blue bolt and a red walker destroyed each other
+        CrowDown,      // a red bolt hit a crow
         BossHit,       // Value: HP left
         BossDown,      // Value: coins rewarded
         GateTriggered, // Value: gate index

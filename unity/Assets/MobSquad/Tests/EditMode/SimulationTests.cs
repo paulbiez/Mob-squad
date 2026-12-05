@@ -27,16 +27,16 @@ namespace MobSquad.Tests
         }
 
         [Test]
-        public void GateMultipliesAChickOnceAndClonesDontRetrigger()
+        public void GateMultipliesABoltOnceAndClonesDontRetrigger()
         {
             var gate = new GateDef { Multiplier = 3, CenterX = Config.LaneCenter, Y = 400, Width = 200, Amplitude = 0, Speed = 0 };
             var sim = Manual(Quiet(gate));
-            sim.SpawnChick(Config.LaneCenter, 440, 0);
+            sim.SpawnBolt(Config.LaneCenter, 440, 0);
 
             for (int i = 0; i < 60; i++) sim.Step(Dt); // 1 s: well past the gate
 
-            Assert.AreEqual(3, sim.Chicks.Count, "x3 gate: the chick plus 2 clones");
-            Assert.IsTrue(sim.Chicks.All(c => (c.PassedGates & 1) != 0), "clones inherit the gate flag");
+            Assert.AreEqual(3, sim.Bolts.Count, "x3 gate: the bolt plus 2 clones");
+            Assert.IsTrue(sim.Bolts.All(c => (c.PassedGates & 1) != 0), "clones inherit the gate flag");
         }
 
         [Test]
@@ -45,23 +45,23 @@ namespace MobSquad.Tests
             var g3 = new GateDef { Multiplier = 3, CenterX = Config.LaneCenter, Y = 600, Width = 300, Amplitude = 0 };
             var g2 = new GateDef { Multiplier = 2, CenterX = Config.LaneCenter, Y = 400, Width = 300, Amplitude = 0 };
             var sim = Manual(Quiet(g3, g2));
-            sim.SpawnChick(Config.LaneCenter, 640, 0);
+            sim.SpawnBolt(Config.LaneCenter, 640, 0);
 
             for (int i = 0; i < 90; i++) sim.Step(Dt);
 
-            Assert.AreEqual(6, sim.Chicks.Count, "x3 then x2");
+            Assert.AreEqual(6, sim.Bolts.Count, "x3 then x2");
         }
 
         [Test]
-        public void ChickMissingTheGateIsNotMultiplied()
+        public void BoltMissingTheGateIsNotMultiplied()
         {
             var gate = new GateDef { Multiplier = 3, CenterX = Config.LaneLeft + 30, Y = 400, Width = 40, Amplitude = 0 };
             var sim = Manual(Quiet(gate));
-            sim.SpawnChick(Config.LaneRight - 20, 440, 0);
+            sim.SpawnBolt(Config.LaneRight - 20, 440, 0);
 
             for (int i = 0; i < 60; i++) sim.Step(Dt);
 
-            Assert.AreEqual(1, sim.Chicks.Count);
+            Assert.AreEqual(1, sim.Bolts.Count);
         }
 
         [Test]
@@ -81,38 +81,38 @@ namespace MobSquad.Tests
         }
 
         [Test]
-        public void ChickAndEnemyDestroyEachOtherAndGiveACoin()
+        public void BoltAndEnemyDestroyEachOtherAndGiveACoin()
         {
             var sim = Manual(Quiet());
             sim.SpawnEnemy(Config.LaneCenter, 300);
-            sim.SpawnChick(Config.LaneCenter, 340, 0);
+            sim.SpawnBolt(Config.LaneCenter, 340, 0);
 
             for (int i = 0; i < 30; i++) sim.Step(Dt);
 
-            Assert.AreEqual(0, sim.Chicks.Count);
+            Assert.AreEqual(0, sim.Bolts.Count);
             Assert.AreEqual(0, sim.Enemies.Count);
             Assert.AreEqual(Config.CoinsPerKill, sim.Coins);
             Assert.AreEqual(1, sim.Kills);
         }
 
         [Test]
-        public void BossLosesOneHpPerChickAndDiesAtZero()
+        public void BossLosesOneHpPerBoltAndDiesAtZero()
         {
             var sim = Manual(Quiet());
             var boss = sim.SpawnBoss(Config.LaneCenter, 200, 3);
-            sim.SpawnChick(Config.LaneCenter, 300, 0);
+            sim.SpawnBolt(Config.LaneCenter, 300, 0);
             for (int i = 0; i < 30; i++) sim.Step(Dt);
             Assert.AreEqual(2, boss.Hp);
             Assert.AreEqual(1, sim.Bosses.Count);
 
             for (int k = 0; k < 2; k++)
             {
-                sim.SpawnChick(Config.LaneCenter, boss.Y + 80, 0);
+                sim.SpawnBolt(Config.LaneCenter, boss.Y + 80, 0);
                 for (int i = 0; i < 30; i++) sim.Step(Dt);
             }
 
             Assert.AreEqual(0, sim.Bosses.Count, "removed at 0 HP");
-            Assert.AreEqual(Config.CoinsPerBoss, sim.Coins);
+            Assert.AreEqual(Config.BossCoins(3), sim.Coins);
         }
 
         [Test]
@@ -130,12 +130,12 @@ namespace MobSquad.Tests
         }
 
         [Test]
-        public void ChicksLeavingTheTopAreRemoved()
+        public void BoltsLeavingTheTopAreRemoved()
         {
             var sim = Manual(Quiet());
-            sim.SpawnChick(Config.LaneCenter, 30, 0);
+            sim.SpawnBolt(Config.LaneCenter, 30, 0);
             for (int i = 0; i < 30; i++) sim.Step(Dt);
-            Assert.AreEqual(0, sim.Chicks.Count);
+            Assert.AreEqual(0, sim.Bolts.Count);
         }
 
         [Test]
@@ -172,26 +172,112 @@ namespace MobSquad.Tests
         }
 
         [Test]
-        public void ChickCountIsCapped()
+        public void BoltCountIsCapped()
         {
             var gate = new GateDef { Multiplier = 50, CenterX = Config.LaneCenter, Y = 700, Width = 300, Amplitude = 0 };
             var sim = new GameSimulation(Quiet(gate));
             for (int i = 0; i < 60 * 10; i++)
             {
                 sim.Step(Dt);
-                Assert.LessOrEqual(sim.Chicks.Count, Config.MaxChicks);
+                Assert.LessOrEqual(sim.Bolts.Count, Config.MaxBolts);
             }
+        }
+
+        [Test]
+        public void HighBoltDownsACrow()
+        {
+            var sim = Manual(Quiet());
+            sim.SpawnCrow(Config.LaneCenter, 300);
+            sim.SpawnHighBolt(Config.LaneCenter, 400);
+            for (int i = 0; i < 30; i++) sim.Step(Dt);
+            Assert.AreEqual(0, sim.Crows.Count);
+            Assert.AreEqual(0, sim.HighBolts.Count);
+            Assert.AreEqual(Config.CoinsPerCrow, sim.Coins);
+        }
+
+        [Test]
+        public void BlueBoltsFlyUnderCrowsAndRedOnesOverWalkers()
+        {
+            var sim = Manual(Quiet());
+            var crow = sim.SpawnCrow(Config.LaneCenter - 60, 300);
+            var walker = sim.SpawnEnemy(Config.LaneCenter + 60, 300);
+            sim.SpawnBolt(crow.X, 340, 0);
+            sim.SpawnHighBolt(walker.X, 340);
+            for (int i = 0; i < 20; i++) sim.Step(Dt);
+            Assert.AreEqual(1, sim.Crows.Count, "blue can't reach a crow");
+            Assert.AreEqual(1, sim.Enemies.Count, "red flies over the walkers");
+            Assert.AreEqual(0, sim.Coins);
+        }
+
+        [Test]
+        public void HighBoltsAreNotMultipliedByGates()
+        {
+            var gate = new GateDef { Multiplier = 3, CenterX = Config.LaneCenter, Y = 400, Width = 300, Amplitude = 0 };
+            var sim = Manual(Quiet(gate));
+            sim.SpawnHighBolt(Config.LaneCenter, 440);
+            for (int i = 0; i < 20; i++) sim.Step(Dt);
+            Assert.AreEqual(1, sim.HighBolts.Count);
+        }
+
+        [Test]
+        public void HoldingTheButtonFiresRedBoltsInsteadOfBlue()
+        {
+            var sim = new GameSimulation(Quiet()) { HighFire = true };
+            for (int i = 0; i < 30; i++) sim.Step(Dt);
+            Assert.Greater(sim.HighBolts.Count, 0);
+            Assert.AreEqual(0, sim.Bolts.Count);
+
+            sim.HighFire = false;
+            for (int i = 0; i < 30; i++) sim.Step(Dt);
+            Assert.Greater(sim.Bolts.Count, 0);
+        }
+
+        [Test]
+        public void CrowReachingTheDefenseLineEndsTheGame()
+        {
+            var sim = Manual(Quiet());
+            sim.SpawnCrow(Config.LaneCenter, Config.DefenseLineY - 40);
+            for (int i = 0; i < 120 && sim.State != GameState.Lost; i++) sim.Step(Dt);
+            Assert.AreEqual(GameState.Lost, sim.State);
+        }
+
+        [Test]
+        public void BigOnesGrowWithTheirHp()
+        {
+            float medium = Config.BossRadius(200), giant = Config.BossRadius(500);
+            Assert.Greater(medium, Config.EnemyRadius * 4, "200 HP is clearly big");
+            Assert.Greater(giant, medium * 1.8f, "500 HP is a giant next to the 200");
+            Assert.Greater(giant * 2, (Config.LaneRight - Config.LaneLeft) * 0.5f, "the giant fills over half the lane");
+            Assert.Less(Config.BossSpeed(500), Config.BossSpeed(200), "and walks slower");
+        }
+
+        [Test]
+        public void BigOneShovesWalkersAside()
+        {
+            var sim = Manual(Quiet());
+            var boss = sim.SpawnBoss(Config.LaneCenter, 300, 500);
+            var e = sim.SpawnEnemy(Config.LaneCenter + 5, 300);
+            for (int i = 0; i < 60; i++) sim.Step(Dt);
+            float d = (float)Math.Sqrt((e.X - boss.X) * (e.X - boss.X) + (e.Y - boss.Y) * (e.Y - boss.Y));
+            Assert.Greater(d, boss.Radius * 0.8f);
         }
 
         // ---------- The test phase itself ----------
 
-        // A player who keeps the hero under the enemy closest to the defense line
+        // A player who shoots red at the lowest crow once it gets close, and otherwise
+        // keeps the staff under the walker closest to the defense line
         private static void Bot(GameSimulation sim)
         {
+            Unit crow = null;
+            foreach (var c in sim.Crows)
+                if (c.Y > 150 && (crow == null || c.Y > crow.Y)) crow = c;
+            sim.HighFire = crow != null;
             float bestY = float.MinValue, x = Config.LaneCenter;
-            foreach (var e in sim.Enemies.Concat(sim.Bosses))
-                if (e.Y > bestY) { bestY = e.Y; x = e.X; }
-            sim.SetTarget(x);
+            if (crow != null) x = crow.X;
+            else
+                foreach (var e in sim.Enemies.Concat(sim.Bosses))
+                    if (e.Y + e.Radius > bestY) { bestY = e.Y + e.Radius; x = e.X; }
+            sim.SetTarget(x - Config.MuzzleOffsetX);
         }
 
         [TestCase(1)]
@@ -209,7 +295,7 @@ namespace MobSquad.Tests
             }
             Assert.AreEqual(GameState.Won, sim.State, $"bot reached wave {maxWave}, t={sim.Time:0}s");
             Assert.AreEqual(sim.WaveCount, sim.Wave);
-            Assert.Greater(sim.Coins, Config.CoinsPerBoss, "kills and the boss paid coins");
+            Assert.Greater(sim.Coins, Config.BossCoins(500), "kills and the big ones paid coins");
         }
 
         [Test]
@@ -233,7 +319,7 @@ namespace MobSquad.Tests
                 a.Step(Dt); b.Step(Dt);
             }
             Assert.AreEqual(a.Coins, b.Coins);
-            Assert.AreEqual(a.Chicks.Count, b.Chicks.Count);
+            Assert.AreEqual(a.Bolts.Count, b.Bolts.Count);
             Assert.AreEqual(a.Enemies.Count, b.Enemies.Count);
         }
     }

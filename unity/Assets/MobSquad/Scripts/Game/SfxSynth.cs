@@ -19,6 +19,8 @@ namespace MobSquad.Game
             source.playOnAwake = false;
             // name, start Hz, end Hz, seconds, volume, square wave?, noise amount
             Add("shot", 900, 500, 0.03f, 0.08f, false, 0.0f);
+            Add("zap", 1600, 700, 0.04f, 0.08f, true, 0.2f);
+            Add("crow", 620, 330, 0.14f, 0.22f, true, 0.35f);
             Add("pop", 700, 180, 0.07f, 0.25f, true, 0.3f);
             Add("gate", 500, 1100, 0.09f, 0.2f, false, 0f);
             Add("hit", 200, 120, 0.05f, 0.25f, true, 0.5f);
