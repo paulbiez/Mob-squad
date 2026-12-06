@@ -12,14 +12,16 @@ APK Android.
 - O cajado dispara sem parar pequenos **raios azuis**, retos e baixos. Cada
   portão `x2`/`x3` que um raio atravessa o multiplica (uma vez por portão; os
   clones herdam isso).
-- Raio azul que encosta num inimigo vermelho: os dois somem e você ganha 1 moeda.
-- Os grandões amarelos com chifres perdem 1 HP por raio azul. O tamanho cresce
-  com o HP: o de **200** é médio, o de **500** é um gigante que ocupa boa parte da
-  pista (e anda mais devagar). Valem HP/5 moedas e empurram os vermelhos para o lado.
+- Os inimigos são **pintinhos zumbis**, do mesmo tamanho do herói, andando para
+  baixo. Raio azul que encosta num zumbi: os dois somem e você ganha 1 moeda.
+- Os grandões são o mesmo zumbi, maior na proporção do HP, e perdem 1 HP por raio
+  azul: o de **100** tem quase o dobro do tamanho, o de **500** é um gigante quase
+  da largura da pista (e anda mais devagar). Valem HP/5 moedas e empurram os
+  zumbis pequenos para o lado.
 - **Corvos** vêm voando em zigue-zague por cima de tudo: o raio azul passa por
   baixo deles. Segure o **botão vermelho no canto inferior direito** (ou Espaço /
   ↑ no PC) para disparar **raios vermelhos no alto**, que só acertam os corvos
-  (passam por cima dos portões e dos vermelhos). Enquanto segura, não sai raio
+  (passam por cima dos portões e dos zumbis). Enquanto segura, não sai raio
   azul. Corvo vale 3 moedas. Dá para arrastar com um dedo e segurar o botão com outro.
 - Se um inimigo ou corvo chegar à linha vermelha, é fim de jogo. Vença as 3
   ondas (a última tem o gigante de 500) para concluir a fase. Toque para jogar de novo.
@@ -67,11 +69,18 @@ unity/
 └── Tools/                    sync-assets.mjs (copia a arte), make-icon.py
 ```
 
-Raios, inimigos, corvos, grandões, pista, portões, botão, blocos "+1" e tubos
-de moedas são desenhados em código (`Shapes.cs`); só o pintinho vem de imagem
-(`chick-back.png` no jogo, `chick-hero.png` no ícone; os `*-source.png` são os
-originais em tamanho cheio e não vão para o jogo). Os sons também são
-sintetizados (`SfxSynth.cs`).
+A pista vai da borda esquerda da tela até os tubos de moedas à direita.
+Raios, corvos, pista, portões, botão e tubos de moedas são desenhados em código
+(`Shapes.cs`). Vêm de imagem o pintinho (`chick-back.png` no jogo,
+`chick-hero.png` no ícone; os `*-source.png` são os originais em tamanho cheio e
+não vão para o jogo) e o zumbi (`art-source/image/zombie/zombie-walk.png`: 16
+quadros 300x324 numa folha 4x4, lidos da esquerda para a direita e de cima para
+baixo). A folha do zumbi saiu de um ciclo de caminhada de 32 quadros do vídeo
+`art-source/video/zombie-chick-source.mp4` (um a cada dois quadros), com o fundo
+preto recortado e o corpo levemente "desvirado" (a cabeça e o tronco esticados
+na horizontal para o bico ficar no meio), para ele andar de frente, para baixo.
+Ao contrário do pintinho, ele usa filtro bilinear (é um render 3D, não pixel
+art). Os sons também são sintetizados (`SfxSynth.cs`).
 
 ## Ajustes
 
@@ -88,8 +97,8 @@ uma vez só e clones não repetem, portões em cadeia (x3 e depois x2 = 6), port
 oscilam, raio e inimigo se destroem e pagam a moeda, grandão perde 1 HP por raio
 e some em 0, raio vermelho derruba corvo, azul não acerta corvo e vermelho não
 acerta inimigo, portão não multiplica raio vermelho, o botão troca azul por
-vermelho, corvo na linha encerra o jogo, o de 500 é bem maior que o de 200 e
-empurra os vermelhos, inimigo na linha encerra o jogo, a multidão se espalha sem
+vermelho, corvo na linha encerra o jogo, o de 500 é bem maior que o de 100 e
+empurra os zumbis pequenos, inimigo na linha encerra o jogo, a multidão se espalha sem
 sair da pista, pico de lag é limitado a 33 ms, limite de raios, e a própria fase
 de teste: um bot que atira nos corvos e segue o inimigo mais perto vence em 3
 sementes, e ficar parado num canto perde.

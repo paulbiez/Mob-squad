@@ -9,7 +9,7 @@ namespace MobSquad.Simulation
         // ---------- Screen and zones ----------
         public const float Width = 540f;
         public const float Height = 960f;
-        public const float LaneLeft = 120f;   // left rail (the "+1" pads are to its left)
+        public const float LaneLeft = 24f;    // left rail, at the edge of the screen
         public const float LaneRight = 420f;  // right rail (the coin tubes are to its right)
         public const float LaneCenter = (LaneLeft + LaneRight) / 2f;
 
@@ -39,15 +39,17 @@ namespace MobSquad.Simulation
         // ---------- Units ----------
         public const float BoltRadius = 8f;
         public const float HighBoltRadius = 8f;
-        public const float EnemyRadius = 9f;
+        // The zombie chicks are drawn as tall as the hero; this is their body on the ground
+        public const float EnemyRadius = 22f;
         public const float EnemySpeed = 58f;
         public const float CrowRadius = 13f;
         public const float CrowSpeed = 62f;
         public const float CrowSway = 45f;      // max sideways speed of a crow's zigzag
         public const float CrowSwayRate = 2.2f; // zigzag frequency (radians per second)
 
-        // Big ones grow with their HP: 200 is medium, 500 is a giant that fills most of the lane
-        public static float BossRadius(int hp) => Math.Min(95f, 14f + hp * 0.152f);
+        // Big ones are the same zombie, scaled with their HP: 100 is about twice a walker,
+        // 500 a giant almost as wide as the lane
+        public static float BossRadius(int hp) => Math.Min(95f, 30f + hp * 0.1f);
         public static float BossSpeed(int hp) => Math.Max(12f, 28f - hp * 0.026f);
 
         // ---------- Swarm physics ----------

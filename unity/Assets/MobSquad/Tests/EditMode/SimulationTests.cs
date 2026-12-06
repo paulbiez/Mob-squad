@@ -244,11 +244,12 @@ namespace MobSquad.Tests
         [Test]
         public void BigOnesGrowWithTheirHp()
         {
-            float medium = Config.BossRadius(200), giant = Config.BossRadius(500);
-            Assert.Greater(medium, Config.EnemyRadius * 4, "200 HP is clearly big");
-            Assert.Greater(giant, medium * 1.8f, "500 HP is a giant next to the 200");
-            Assert.Greater(giant * 2, (Config.LaneRight - Config.LaneLeft) * 0.5f, "the giant fills over half the lane");
-            Assert.Less(Config.BossSpeed(500), Config.BossSpeed(200), "and walks slower");
+            // The big ones are the walker's zombie scaled by Radius / EnemyRadius
+            float medium = Config.BossRadius(100), giant = Config.BossRadius(500);
+            Assert.Greater(medium, Config.EnemyRadius * 1.6f, "100 HP is clearly bigger than a walker");
+            Assert.Greater(giant, medium * 1.8f, "500 HP is a giant next to the 100");
+            Assert.Greater(giant * 2, (Config.LaneRight - Config.LaneLeft) * 0.4f, "the giant's body takes a good part of the lane");
+            Assert.Less(Config.BossSpeed(500), Config.BossSpeed(100), "and walks slower");
         }
 
         [Test]

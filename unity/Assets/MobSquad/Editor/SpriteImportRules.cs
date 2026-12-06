@@ -1,5 +1,6 @@
 // Import settings for the images copied from art-source by Tools/sync-assets.mjs.
 // The chick is pixel art: point filtering and no compression keep its pixels sharp.
+// The zombie chick sheet is the exception (see below).
 using UnityEditor;
 using UnityEngine;
 
@@ -21,6 +22,14 @@ namespace MobSquad.EditorTools
             importer.maxTextureSize = 512;
             importer.textureCompression = TextureImporterCompression.Uncompressed;
             importer.filterMode = FilterMode.Point;
+
+            // The zombie is a smooth 3D render in a 4x4 sheet (GameView cuts the frames):
+            // bilinear, and big enough for the 500 HP giant
+            if (assetPath.StartsWith(SpritesFolder + "zombie/"))
+            {
+                importer.filterMode = FilterMode.Bilinear;
+                importer.maxTextureSize = 2048;
+            }
         }
     }
 }

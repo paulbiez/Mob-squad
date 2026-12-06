@@ -6,9 +6,9 @@ namespace MobSquad.Simulation
     {
         Bolt,      // blue lightning: low and straight, multiplied by gates
         HighBolt,  // red lightning: fired high, only hits crows
-        Enemy,     // red walker
+        Enemy,     // zombie chick walker
         Crow,      // flies down over the gates; only red bolts reach it
-        Boss       // big walker with HP; size grows with HP
+        Boss       // big zombie chick with HP; size grows with HP
     }
 
     public sealed class Unit

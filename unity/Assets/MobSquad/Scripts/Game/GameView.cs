@@ -20,7 +20,6 @@ namespace MobSquad.Game
             OrderHero = 15, OrderFx = 20, OrderButton = 25;
 
         private static readonly Color Gold = Shapes.Hex(0xffd23f);
-        private static readonly Color PadBlue = Shapes.Hex(0x2f7df6);
 
         private Camera cam;
         private GameSimulation sim;
@@ -28,6 +27,7 @@ namespace MobSquad.Game
         private bool paused;
 
         private Sprite chickHero;
+        private Sprite[] zombieWalk; // the walk cycle, cut from the 4x4 sheet
         private SpritePool shadows, bolts, highBolts, enemies, crows, bosses, bars, gates, fx, tubes;
         private SpriteRenderer hero, heroShadow, muzzle, defenseLine, button, buttonRing, buttonIcon;
         private readonly HashSet<int> buttonFingers = new HashSet<int>(); // touches that started on the button
@@ -58,6 +58,7 @@ namespace MobSquad.Game
 
             Shapes.Build();
             chickHero = LoadSprite("Sprites/chick/chick-back");
+            zombieWalk = LoadSheet("Sprites/zombie/zombie-walk", 4, 4);
 
             BuildStatic();
             shadows = new SpritePool("shadow", OrderShadows, transform);
@@ -89,6 +90,22 @@ namespace MobSquad.Game
             return s;
         }
 
+        // Cuts a sheet of cols x rows frames, read left to right, top to bottom
+        private static Sprite[] LoadSheet(string path, int cols, int rows)
+        {
+            var tex = Resources.Load<Texture2D>(path);
+            if (tex == null)
+            {
+                Debug.LogWarning($"[MobSquad] missing {path}: run node unity/Tools/sync-assets.mjs");
+                return null;
+            }
+            float w = tex.width / (float)cols, h = tex.height / (float)rows;
+            var frames = new Sprite[cols * rows];
+            for (int i = 0; i < frames.Length; i++)
+                frames[i] = Sprite.Create(tex, new Rect(i % cols * w, tex.height - (i / cols + 1) * h, w, h), new Vector2(0.5f, 0.5f), 100f);
+            return frames;
+        }
+
         private SpriteRenderer MakeRenderer(string name, int order)
         {
             var go = new GameObject(name);
@@ -98,7 +115,7 @@ namespace MobSquad.Game
             return sr;
         }
 
-        // Things that never move: background, lane, rails, "+1" pads, tube glass
+        // Things that never move: background, lane, rails, defense line
         private void BuildStatic()
         {
             float laneW = Config.LaneRight - Config.LaneLeft;
@@ -121,21 +138,10 @@ namespace MobSquad.Game
                 SpritePool.Place(MakeRenderer("rail-light", OrderRails), Shapes.White, x - 3, Config.Height / 2, 3, Config.Height * 1.6f, Shapes.Hex(0x9aa3b5));
                 SpritePool.Place(MakeRenderer("rail-dark", OrderRails), Shapes.White, x + 5, Config.Height / 2, 2, Config.Height * 1.6f, Shapes.Hex(0x343947));
             }
-            // Left: a column of blue "+1" pads (decorative; the labels are drawn in OnGUI)
-            for (int i = 0; i < PadCount; i++)
-            {
-                float y = PadY(i);
-                SpritePool.Place(MakeRenderer("pad-shadow", OrderSides), Shapes.Rounded, 62, y + 6, 76, 56, Shapes.WithAlpha(Color.black, 0.35f));
-                SpritePool.Place(MakeRenderer("pad", OrderSides), Shapes.Rounded, 60, y, 76, 56, PadBlue);
-                SpritePool.Place(MakeRenderer("pad-top", OrderSides), Shapes.Rounded, 60, y - 6, 66, 38, Shapes.Hex(0x5aa0ff));
-            }
             // Defense line just above the hero
             defenseLine = MakeRenderer("defense-line", OrderRails);
             SpritePool.Place(defenseLine, Shapes.White, Config.LaneCenter, Config.DefenseLineY, Config.LaneRight - Config.LaneLeft, 3, Shapes.WithAlpha(Shapes.Hex(0xff4040), 0.5f));
         }
-
-        private const int PadCount = 8;
-        private static float PadY(int i) => 150 + i * 90;
 
         // Right: three tall glass tubes filling with coins
         private const int TubeCount = 3;
@@ -329,12 +335,12 @@ namespace MobSquad.Game
             DrawGates();
             DrawTubes();
 
+            // Zombie chicks, as tall as the hero (the walk cycle has its own bounce)
             foreach (var e in sim.Enemies)
             {
-                float s = Depth(e.Y), r = e.Radius * s;
-                float bob = Mathf.Abs(Mathf.Sin(e.Walk)) * 2.5f;
-                SpritePool.Place(shadows.Next(), Shapes.Shadow, e.X + 2, e.Y + r * 0.8f, r * 2.2f, r * 0.9f, Color.white);
-                SpritePool.Place(enemies.Next(), Shapes.Flame, e.X, e.Y - bob, r * 2.3f, r * 2.9f * (1 + 0.06f * Mathf.Sin(e.Walk * 2)), Color.white);
+                var z = ZombieRect(e);
+                SpritePool.Place(shadows.Next(), Shapes.Shadow, e.X + 2, z.yMax - z.height * 0.03f, z.width * 0.6f, z.height * 0.12f, Color.white);
+                DrawZombie(enemies.Next(), e, z, Color.white);
             }
 
             // Blue bolts: low, a small shadow right under them; they flicker by flipping
@@ -345,15 +351,15 @@ namespace MobSquad.Game
                 SpritePool.Place(bolts.Next(), Shapes.BoltBlue, c.X, c.Y, h * 0.45f * flip, h, Color.white);
             }
 
+            // The big ones are the same zombie, scaled up with their HP
             foreach (var b in sim.Bosses)
             {
-                float r = b.Radius * Depth(b.Y);
-                float bob = Mathf.Abs(Mathf.Sin(b.Walk)) * 4f;
-                SpritePool.Place(shadows.Next(), Shapes.Shadow, b.X + 4, b.Y + r * 0.85f, r * 2.4f, r * 0.9f, Color.white);
+                var z = ZombieRect(b);
+                SpritePool.Place(shadows.Next(), Shapes.Shadow, b.X + 4, z.yMax - z.height * 0.03f, z.width * 0.6f, z.height * 0.12f, Color.white);
                 var tint = Color.Lerp(Color.white, new Color(1, 0.5f, 0.5f), b.HitFlash);
-                SpritePool.Place(bosses.Next(), Shapes.Boss, b.X, b.Y - bob, r * 2.4f, r * 2.4f, tint);
-                // HP bar (the number is drawn in OnGUI)
-                float bw = r * 2.2f, frac = (float)b.Hp / b.MaxHp, by = b.Y - r * 1.45f - bob;
+                DrawZombie(bosses.Next(), b, z, tint);
+                // HP bar over the head (the number is drawn in OnGUI)
+                float bw = z.width * 0.6f, frac = (float)b.Hp / b.MaxHp, by = z.yMin - 4;
                 SpritePool.Place(bars.Next(), Shapes.White, b.X, by, bw + 4, 10, Shapes.Hex(0x1a1a1a));
                 SpritePool.Place(bars.Next(), Shapes.White, b.X - bw / 2 + bw * frac / 2, by, bw * frac, 6, Shapes.Hex(0xe8322e));
             }
@@ -384,6 +390,36 @@ namespace MobSquad.Game
             defenseLine.color = Shapes.WithAlpha(Shapes.Hex(0xff4040), 0.35f + 0.2f * Mathf.Sin(Time.time * 4));
 
             shadows.End(); bolts.End(); highBolts.End(); crows.End(); enemies.End(); bosses.End(); bars.End(); gates.End(); fx.End(); tubes.End();
+        }
+
+        // The hero and the zombie walkers are this tall (logical px)
+        private const float HeroHeight = 100;
+        private const int ZombieFrames = 16;
+
+        // Where a zombie is drawn: feet at the bottom of its body circle, as tall as the
+        // hero for a walker, and taller in proportion to the radius for a big one
+        private Rect ZombieRect(Unit u)
+        {
+            float s = Depth(u.Y);
+            float h = HeroHeight * (u.Radius / Config.EnemyRadius) * s;
+            float w = zombieWalk != null ? h * zombieWalk[0].bounds.size.x / zombieWalk[0].bounds.size.y : h * 0.9f;
+            float feet = u.Y + u.Radius * s;
+            return new Rect(u.X - w / 2, feet - h, w, h);
+        }
+
+        private void DrawZombie(SpriteRenderer sr, Unit u, Rect z, Color tint)
+        {
+            if (zombieWalk == null)
+            {
+                SpritePool.Place(sr, Shapes.Circle, z.center.x, z.center.y, z.width * 0.5f, z.width * 0.5f, Shapes.Hex(0x8a9a8a) * tint);
+                return;
+            }
+            // Walk advances 10/s for a walker (5/s for a big one); a cycle is two steps of 2π
+            int frame = (int)(u.Walk / (4 * Mathf.PI) * ZombieFrames) % ZombieFrames;
+            SpritePool.Place(sr, zombieWalk[frame], z.center.x, z.center.y, z.width, z.height, tint);
+            // Lower on the screen = nearer: drawn in front of the others of its kind
+            var p = sr.transform.position;
+            sr.transform.position = new Vector3(p.x, p.y, -u.Y * 0.001f);
         }
 
         private void DrawGates()
@@ -423,7 +459,7 @@ namespace MobSquad.Game
         private void DrawHero()
         {
             float x = sim.HeroX, y = Config.HeroY + sim.Recoil * 4;
-            float h = 100, w = chickHero != null ? h * chickHero.bounds.size.x / chickHero.bounds.size.y : 48;
+            float h = HeroHeight, w = chickHero != null ? h * chickHero.bounds.size.x / chickHero.bounds.size.y : 48;
             float squash = 1 - sim.Recoil * 0.05f;
             SpritePool.Place(heroShadow, Shapes.Shadow, x + 3, Config.HeroY + h * 0.46f, w * 1.3f, 16, Color.white);
             if (chickHero != null) SpritePool.Place(hero, chickHero, x, y, w * (2 - squash), h * squash, Color.white);
@@ -457,9 +493,6 @@ namespace MobSquad.Game
                 label = new GUIStyle(GUI.skin.label) { alignment = TextAnchor.MiddleCenter, fontStyle = FontStyle.Bold, wordWrap = false };
             float unit = Screen.height / (2 * cam.orthographicSize); // screen px per logical px
 
-            // "+1" on the pads
-            for (int i = 0; i < PadCount; i++) Text(60, PadY(i) - 6, "+1", 22, Color.white, unit);
-
             // Gate multipliers
             foreach (var g in sim.Gates) Text(g.X, g.Y, "x" + g.Multiplier, 26, Color.white, unit);
 
@@ -467,7 +500,7 @@ namespace MobSquad.Game
             foreach (var b in sim.Bosses)
             {
                 float size = Mathf.Clamp(b.Radius * 0.5f, 22, 40);
-                Text(b.X, b.Y - b.Radius * Depth(b.Y) * 1.45f - size * 0.8f, b.Hp.ToString(), size, Color.white, unit);
+                Text(b.X, ZombieRect(b).yMin - 4 - size * 0.8f, b.Hp.ToString(), size, Color.white, unit);
             }
 
             // Coins counter over the tubes, wave at the top
