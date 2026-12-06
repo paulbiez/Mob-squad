@@ -11,8 +11,8 @@ namespace PewPewSquad.Game
         public static Sprite Circle { get; private set; }    // anti-aliased white disc
         public static Sprite Shadow { get; private set; }    // soft dark ellipse for drop shadows
         public static Sprite Rounded { get; private set; }   // white rounded rectangle (gates, pads)
-        public static Sprite BoltBlue { get; private set; }  // little lightning bolt, low shot
-        public static Sprite BoltRed { get; private set; }   // little lightning bolt, high shot
+        public static Sprite BoltBlue { get; private set; }  // laser shot, low (blue)
+        public static Sprite BoltRed { get; private set; }   // laser shot, high (red)
         public static Sprite Crow { get; private set; }      // black bird seen from above, head down
         public static Sprite Ring { get; private set; }      // white circle outline (the high-shot button)
         public static Sprite LaneGradient { get; private set; }
@@ -54,10 +54,10 @@ namespace PewPewSquad.Game
 
         // ---------- Pixel functions (x, y in 0..1, y up) ----------
 
-        // A zigzag lightning bolt: white-hot core, coloured glow around it
+        // A straight laser beam: white-hot core, coloured glow around it
         private static readonly Vector2[] BoltPath =
         {
-            new Vector2(0.62f, 0.97f), new Vector2(0.3f, 0.56f), new Vector2(0.64f, 0.5f), new Vector2(0.38f, 0.03f)
+            new Vector2(0.5f, 0.97f), new Vector2(0.5f, 0.03f)
         };
 
         private static Color BoltPixel(float x, float y, Color glow)

@@ -343,10 +343,10 @@ namespace PewPewSquad.Game
                 DrawZombie(enemies.Next(), e, z, Color.white);
             }
 
-            // Blue bolts: low, a small shadow right under them; they flicker by flipping
+            // Blue laser shots: low, a small shadow right under them
             foreach (var c in sim.Bolts)
             {
-                float s = Depth(c.Y), h = 32 * s, flip = Mathf.Sin(c.Walk * 2.3f) > 0 ? 1 : -1;
+                float s = Depth(c.Y), h = 32 * s, flip = 1;
                 SpritePool.Place(shadows.Next(), Shapes.Shadow, c.X + 2, c.Y + h * 0.45f, h * 0.35f, h * 0.15f, Shapes.WithAlpha(Color.white, 0.6f));
                 SpritePool.Place(bolts.Next(), Shapes.BoltBlue, c.X, c.Y, h * 0.45f * flip, h, Color.white);
             }
@@ -373,7 +373,7 @@ namespace PewPewSquad.Game
             }
             foreach (var c in sim.HighBolts)
             {
-                float s = Depth(c.Y), h = 38 * s, flip = Mathf.Sin(c.Walk * 2.3f) > 0 ? 1 : -1;
+                float s = Depth(c.Y), h = 38 * s, flip = 1;
                 SpritePool.Place(shadows.Next(), Shapes.Shadow, c.X + 14, c.Y + 34, h * 0.3f, h * 0.12f, Shapes.WithAlpha(Color.white, 0.4f));
                 SpritePool.Place(highBolts.Next(), Shapes.BoltRed, c.X, c.Y, h * 0.45f * flip, h, Color.white);
             }

@@ -2,14 +2,15 @@
 
 MVP do jogo descrito no [README](../README.md) da raiz (estilo "Mob Control"),
 com **uma fase de teste**. O jogador é o pintinho amarelo em pixel art, visto de
-costas, de boné e cajado (`art-source/image/chick/chick-back.png`). Feito do mesmo jeito que o Breakitthru: projeto
+costas, de boné e com uma pistola laser estilo Flash Gordon na mão
+(`art-source/image/chick/chick-back.png`). Feito do mesmo jeito que o Breakitthru: projeto
 Unity **6000.6.7f1**, construído em linha de comando pelo `build.ps1`, saída em
 APK Android.
 
 ## Como se joga
 
 - Arraste o dedo (ou o mouse, ou ← →) para mover o pintinho na base da pista.
-- O cajado dispara sem parar pequenos **raios azuis**, retos e baixos. Cada
+- A pistola dispara sem parar **tiros laser azuis**, retos e baixos. Cada
   portão `x2`/`x3` que um raio atravessa o multiplica (uma vez por portão; os
   clones herdam isso).
 - Os inimigos são **pintinhos zumbis**, do mesmo tamanho do herói, andando para
@@ -70,9 +71,10 @@ unity/
 ```
 
 A pista vai da borda esquerda da tela até os tubos de moedas à direita.
-Raios, corvos, pista, portões, botão e tubos de moedas são desenhados em código
-(`Shapes.cs`). Vêm de imagem o pintinho (`chick-back.png` no jogo,
-`chick-hero.png` no ícone; os `*-source.png` são os originais em tamanho cheio e
+Tiros laser, corvos, pista, portões, botão e tubos de moedas são desenhados em código
+(`Shapes.cs`). Vêm de imagem o pintinho (`chick-back.png` no jogo; o ícone é um
+recorte de uma cena do jogo, em `art-source/icon/action-shot.png`, gerado pelo
+`Tools/make-icon.py`; os `*-source.png` são os originais em tamanho cheio e
 não vão para o jogo) e o zumbi (`art-source/image/zombie/zombie-walk.png`: 16
 quadros 300x324 numa folha 4x4, lidos da esquerda para a direita e de cima para
 baixo). A folha do zumbi saiu de um ciclo de caminhada de 32 quadros do vídeo
