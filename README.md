@@ -1,4 +1,4 @@
-# Mob Squad
+# Pew Pew Squad
 
 Jogo estilo "Mob Control" com um pintinho em pixel art. O MVP (uma fase de
 teste) é um projeto Unity em [`unity/`](unity/README.md), que gera o APK Android

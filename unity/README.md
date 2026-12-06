@@ -1,4 +1,4 @@
-# Mob Squad: o jogo em Unity
+# Pew Pew Squad: o jogo em Unity
 
 MVP do jogo descrito no [README](../README.md) da raiz (estilo "Mob Control"),
 com **uma fase de teste**. O jogador é o pintinho amarelo em pixel art, visto de
@@ -36,19 +36,19 @@ No PowerShell, dentro de `unity/`, com o Unity Editor fechado:
 | Comando | Resultado |
 |---|---|
 | `.\build.ps1 test` | testes EditMode, `Builds\test-results.xml` |
-| `.\build.ps1 android` | APK de teste (assinado com chave de debug): `Builds\Android\MobSquad.apk` |
+| `.\build.ps1 android` | APK de teste (assinado com chave de debug): `Builds\Android\PewPewSquad.apk` |
 | `.\build.ps1 install` | instala o APK no celular ligado por USB (depuração USB ativada) e abre o jogo |
-| `.\build.ps1 windows` | `Builds\Windows\MobSquad.exe`, para testar no PC |
+| `.\build.ps1 windows` | `Builds\Windows\PewPewSquad.exe`, para testar no PC |
 
 Cada comando copia antes a arte (`node Tools/sync-assets.mjs`). A cena não é
-versionada: `Mob Squad > Setup Project` (ou qualquer build) cria
-`Assets/MobSquad/Scenes/Main.unity`, uma câmera com o `GameView`.
+versionada: `Pew Pew Squad > Setup Project` (ou qualquer build) cria
+`Assets/PewPewSquad/Scenes/Main.unity`, uma câmera com o `GameView`.
 
 Para abrir no Editor: rode `node unity/Tools/sync-assets.mjs` na raiz, abra a
-pasta `unity/` no Unity Hub, rode **Mob Squad > Setup Project** uma vez e aperte ▶
+pasta `unity/` no Unity Hub, rode **Pew Pew Squad > Setup Project** uma vez e aperte ▶
 com a cena `Main` aberta.
 
-O app id é `tech.systemware.game.mobsquad` (em `Editor/Release.cs`, junto com o
+O app id é `tech.systemware.game.pewpewsquad` (em `Editor/Release.cs`, junto com o
 nome e a versão). O build de release assinado para a Google Play ainda não foi
 feito; dá para copiar o do Breakitthru (`Release.ReleaseAndroid` e
 `Tools/make-android-keystore.ps1`) quando chegar a hora.
@@ -57,7 +57,7 @@ feito; dá para copiar o do Breakitthru (`Release.ReleaseAndroid` e
 
 ```
 unity/
-├── Assets/MobSquad/
+├── Assets/PewPewSquad/
 │   ├── Scripts/Simulation/   Regras do jogo em C# puro (sem Unity): GameSimulation,
 │   │                         SpatialGrid, Level (a fase de teste), Config (ajustes).
 │   │                         Pixels lógicos numa tela 540x960, y para baixo.

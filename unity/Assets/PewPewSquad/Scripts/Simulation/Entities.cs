@@ -1,6 +1,6 @@
 // The things on the battlefield. Units are pooled (see GameSimulation) and
 // reused, so they are classes with Reset rather than new objects per spawn.
-namespace MobSquad.Simulation
+namespace PewPewSquad.Simulation
 {
     public enum UnitKind
     {

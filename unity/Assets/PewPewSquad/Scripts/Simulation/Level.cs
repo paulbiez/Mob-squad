@@ -1,6 +1,6 @@
 // Level data: the gates on the lane and the waves of enemies.
 // The MVP has a single test phase (Levels.Test).
-namespace MobSquad.Simulation
+namespace PewPewSquad.Simulation
 {
     public sealed class GateDef
     {

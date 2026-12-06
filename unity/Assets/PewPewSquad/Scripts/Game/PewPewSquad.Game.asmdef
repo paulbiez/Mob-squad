@@ -1,7 +1,9 @@
 {
-    "name": "MobSquad.Simulation",
-    "rootNamespace": "MobSquad.Simulation",
-    "references": [],
+    "name": "PewPewSquad.Game",
+    "rootNamespace": "PewPewSquad.Game",
+    "references": [
+        "PewPewSquad.Simulation"
+    ],
     "includePlatforms": [],
     "excludePlatforms": [],
     "allowUnsafeCode": false,
@@ -10,5 +12,5 @@
     "autoReferenced": true,
     "defineConstraints": [],
     "versionDefines": [],
-    "noEngineReferences": true
+    "noEngineReferences": false
 }

@@ -15,7 +15,7 @@
 using System;
 using System.Collections.Generic;
 
-namespace MobSquad.Simulation
+namespace PewPewSquad.Simulation
 {
     public enum GameState { Playing, WaveBreak, Won, Lost }
 

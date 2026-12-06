@@ -1,9 +1,9 @@
 {
-    "name": "MobSquad.Tests.EditMode",
-    "rootNamespace": "MobSquad.Tests",
+    "name": "PewPewSquad.Tests.EditMode",
+    "rootNamespace": "PewPewSquad.Tests",
     "references": [
-        "MobSquad.Simulation",
-        "MobSquad.Game",
+        "PewPewSquad.Simulation",
+        "PewPewSquad.Game",
         "UnityEngine.TestRunner",
         "UnityEditor.TestRunner"
     ],

@@ -2,7 +2,7 @@
 // screen, y pointing down, time in seconds.
 using System;
 
-namespace MobSquad.Simulation
+namespace PewPewSquad.Simulation
 {
     public static class Config
     {

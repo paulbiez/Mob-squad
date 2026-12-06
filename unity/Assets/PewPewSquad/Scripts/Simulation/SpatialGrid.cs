@@ -4,7 +4,7 @@
 using System;
 using System.Collections.Generic;
 
-namespace MobSquad.Simulation
+namespace PewPewSquad.Simulation
 {
     public sealed class SpatialGrid
     {

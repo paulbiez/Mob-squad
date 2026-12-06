@@ -1,29 +1,29 @@
 // One-shot project setup and command-line builds (same approach as Breakitthru).
 //
-// From the Unity menu: Mob Squad > Setup Project / Build > ...
+// From the Unity menu: Pew Pew Squad > Setup Project / Build > ...
 // From the command line (see unity/README.md, or unity/build.ps1):
-//   Unity -batchmode -quit -projectPath unity -buildTarget Android -executeMethod MobSquad.EditorTools.ProjectSetup.BuildAndroid
+//   Unity -batchmode -quit -projectPath unity -buildTarget Android -executeMethod PewPewSquad.EditorTools.ProjectSetup.BuildAndroid
 using System.IO;
-using MobSquad.Game;
+using PewPewSquad.Game;
 using UnityEditor;
 using UnityEditor.Build.Reporting;
 using UnityEditor.SceneManagement;
 using UnityEngine;
 
-namespace MobSquad.EditorTools
+namespace PewPewSquad.EditorTools
 {
     public static class ProjectSetup
     {
-        public const string ScenePath = "Assets/MobSquad/Scenes/Main.unity";
+        public const string ScenePath = "Assets/PewPewSquad/Scenes/Main.unity";
         private const string BuildsFolder = "Builds";
 
-        [MenuItem("Mob Squad/Setup Project")]
+        [MenuItem("Pew Pew Squad/Setup Project")]
         public static void Setup()
         {
             CreateMainScene();
             ConfigurePlayer();
             AssetDatabase.SaveAssets();
-            Debug.Log("[MobSquad] Project set up");
+            Debug.Log("[PewPewSquad] Project set up");
         }
 
         // The scene is just a camera with GameView: everything else is created in code
@@ -61,11 +61,11 @@ namespace MobSquad.EditorTools
             PlayerSettings.runInBackground = false;
         }
 
-        [MenuItem("Mob Squad/Build/Windows")]
-        public static void BuildWindows() => Build(BuildTarget.StandaloneWindows64, "Windows/MobSquad.exe");
+        [MenuItem("Pew Pew Squad/Build/Windows")]
+        public static void BuildWindows() => Build(BuildTarget.StandaloneWindows64, "Windows/PewPewSquad.exe");
 
-        [MenuItem("Mob Squad/Build/Android APK")]
-        public static void BuildAndroid() => Build(BuildTarget.Android, "Android/MobSquad.apk");
+        [MenuItem("Pew Pew Squad/Build/Android APK")]
+        public static void BuildAndroid() => Build(BuildTarget.Android, "Android/PewPewSquad.apk");
 
         private static void Build(BuildTarget target, string output)
         {
@@ -81,7 +81,7 @@ namespace MobSquad.EditorTools
             };
 
             BuildReport report = BuildPipeline.BuildPlayer(options);
-            Debug.Log($"[MobSquad] Build {target}: {report.summary.result}, {report.summary.totalSize / (1024 * 1024)} MB -> {options.locationPathName}");
+            Debug.Log($"[PewPewSquad] Build {target}: {report.summary.result}, {report.summary.totalSize / (1024 * 1024)} MB -> {options.locationPathName}");
 
             if (report.summary.result != BuildResult.Succeeded && Application.isBatchMode)
                 EditorApplication.Exit(1);

@@ -1,4 +1,4 @@
-# Draws the app icon from the chick into unity/Assets/MobSquad/Art:
+# Draws the app icon from the chick into unity/Assets/PewPewSquad/Art:
 # icon.png (all platforms) and the two layers of Android's adaptive icon.
 #   python3 unity/Tools/make-icon.py      (needs Pillow: pip install pillow)
 import os
@@ -6,7 +6,7 @@ from PIL import Image, ImageDraw
 
 root = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..'))
 chick = Image.open(os.path.join(root, 'art-source', 'image', 'chick', 'chick-hero.png')).convert('RGBA')
-out = os.path.join(root, 'unity', 'Assets', 'MobSquad', 'Art')
+out = os.path.join(root, 'unity', 'Assets', 'PewPewSquad', 'Art')
 os.makedirs(out, exist_ok=True)
 S = 1024
 

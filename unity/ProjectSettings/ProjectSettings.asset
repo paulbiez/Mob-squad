@@ -12,8 +12,8 @@ PlayerSettings:
   targetDevice: 2
   useOnDemandResources: 0
   accelerometerFrequency: 60
-  companyName: MobSquad
-  productName: Mob Squad
+  companyName: PewPewSquad
+  productName: Pew Pew Squad
   defaultCursor: {fileID: 0}
   cursorHotspot: {x: 0, y: 0}
   m_SplashScreenBackgroundColor: {r: 0.019607844, g: 0.011764706, b: 0.05882353, a: 1}
@@ -170,9 +170,9 @@ PlayerSettings:
   androidMaxAspectRatio: 2.4
   androidMinAspectRatio: 1
   applicationIdentifier:
-    Android: tech.systemware.game.mobsquad
-    Standalone: tech.systemware.game.mobsquad
-    iPhone: tech.systemware.game.mobsquad
+    Android: tech.systemware.game.pewpewsquad
+    Standalone: tech.systemware.game.pewpewsquad
+    iPhone: tech.systemware.game.pewpewsquad
   buildNumber:
     Standalone: 0
     VisionOS: 0

@@ -1,8 +1,8 @@
 {
-    "name": "MobSquad.Editor",
-    "rootNamespace": "MobSquad.EditorTools",
+    "name": "PewPewSquad.Editor",
+    "rootNamespace": "PewPewSquad.EditorTools",
     "references": [
-        "MobSquad.Game"
+        "PewPewSquad.Game"
     ],
     "includePlatforms": [
         "Editor"

@@ -17,12 +17,12 @@
 .DS_Store
 
 # Copied from ../art-source by Tools/sync-assets.mjs (art-source is the source of truth)
-/Assets/MobSquad/Resources/Sprites/
-/Assets/MobSquad/Resources/Sprites.meta
-/Assets/MobSquad/Resources/Fonts/
-/Assets/MobSquad/Resources/Fonts.meta
-/Assets/MobSquad/Resources/
-/Assets/MobSquad/Resources.meta
-# Created by "Mob Squad > Setup Project" (and by every build)
-/Assets/MobSquad/Scenes/
-/Assets/MobSquad/Scenes.meta
+/Assets/PewPewSquad/Resources/Sprites/
+/Assets/PewPewSquad/Resources/Sprites.meta
+/Assets/PewPewSquad/Resources/Fonts/
+/Assets/PewPewSquad/Resources/Fonts.meta
+/Assets/PewPewSquad/Resources/
+/Assets/PewPewSquad/Resources.meta
+# Created by "Pew Pew Squad > Setup Project" (and by every build)
+/Assets/PewPewSquad/Scenes/
+/Assets/PewPewSquad/Scenes.meta

@@ -15,27 +15,27 @@ using UnityEditor.Build.Reporting;
 using UnityEngine;
 using Debug = UnityEngine.Debug;
 
-namespace MobSquad.EditorTools
+namespace PewPewSquad.EditorTools
 {
     public static class Release
     {
-        public const string ProductName = "Mob Squad";
+        public const string ProductName = "Pew Pew Squad";
         // The store id. It can't change once the app is on Google Play or the App Store.
-        public const string BundleId = "tech.systemware.game.mobsquad";
+        public const string BundleId = "tech.systemware.game.pewpewsquad";
         // The version people see; the build number comes from git (see BuildNumber)
         public const string Version = "0.1.0";
 
-        private const string ArtFolder = "Assets/MobSquad/Art/";
+        private const string ArtFolder = "Assets/PewPewSquad/Art/";
         private static readonly Color Background = new Color(0x1b / 255f, 0x22 / 255f, 0x38 / 255f);
 
         private static string RepoRoot => Path.GetFullPath(Path.Combine(Application.dataPath, "../.."));
         public static string Name => $"{ProductName}-{Version}";
 
-        [MenuItem("Mob Squad/Apply Release Settings")]
+        [MenuItem("Pew Pew Squad/Apply Release Settings")]
         public static void Apply()
         {
             PlayerSettings.productName = ProductName;
-            PlayerSettings.companyName = "MobSquad";
+            PlayerSettings.companyName = "PewPewSquad";
             foreach (var t in new[] { NamedBuildTarget.Android, NamedBuildTarget.iOS, NamedBuildTarget.Standalone })
                 PlayerSettings.SetApplicationIdentifier(t, BundleId);
             PlayerSettings.bundleVersion = Version;
@@ -54,7 +54,7 @@ namespace MobSquad.EditorTools
             PlayerSettings.Android.targetSdkVersion = AndroidSdkVersions.AndroidApiLevelAuto;
 
             AssetDatabase.SaveAssets();
-            Debug.Log($"[MobSquad] release settings applied: {ProductName} {Version} {BundleId}");
+            Debug.Log($"[PewPewSquad] release settings applied: {ProductName} {Version} {BundleId}");
         }
 
         // The store build number: git's commit count, so it goes up with every commit.
@@ -89,7 +89,7 @@ namespace MobSquad.EditorTools
             var bg = AssetDatabase.LoadAssetAtPath<Texture2D>(ArtFolder + "icon-background.png");
             if (icon == null)
             {
-                Debug.LogWarning("[MobSquad] no " + ArtFolder + "icon.png: commit the icons in Assets/MobSquad/Art");
+                Debug.LogWarning("[PewPewSquad] no " + ArtFolder + "icon.png: commit the icons in Assets/PewPewSquad/Art");
                 return;
             }
 

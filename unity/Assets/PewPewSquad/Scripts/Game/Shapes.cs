@@ -3,7 +3,7 @@
 using System;
 using UnityEngine;
 
-namespace MobSquad.Game
+namespace PewPewSquad.Game
 {
     public static class Shapes
     {

@@ -2,10 +2,10 @@
 // Run from unity/ in PowerShell: .\build.ps1 test
 using System;
 using System.Linq;
-using MobSquad.Simulation;
+using PewPewSquad.Simulation;
 using NUnit.Framework;
 
-namespace MobSquad.Tests
+namespace PewPewSquad.Tests
 {
     public sealed class SimulationTests
     {

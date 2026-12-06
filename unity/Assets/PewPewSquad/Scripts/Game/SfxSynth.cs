@@ -4,7 +4,7 @@ using System;
 using System.Collections.Generic;
 using UnityEngine;
 
-namespace MobSquad.Game
+namespace PewPewSquad.Game
 {
     public sealed class SfxSynth
     {

@@ -9,7 +9,7 @@ import { fileURLToPath } from 'node:url';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const from = join(root, 'art-source', 'image');
-const to = join(root, 'unity', 'Assets', 'MobSquad', 'Resources', 'Sprites');
+const to = join(root, 'unity', 'Assets', 'PewPewSquad', 'Resources', 'Sprites');
 
 function* pngs(dir) {
   for (const name of readdirSync(dir)) {

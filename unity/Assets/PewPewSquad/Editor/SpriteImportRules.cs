@@ -4,11 +4,11 @@
 using UnityEditor;
 using UnityEngine;
 
-namespace MobSquad.EditorTools
+namespace PewPewSquad.EditorTools
 {
     public sealed class SpriteImportRules : AssetPostprocessor
     {
-        private const string SpritesFolder = "Assets/MobSquad/Resources/Sprites/";
+        private const string SpritesFolder = "Assets/PewPewSquad/Resources/Sprites/";
 
         private void OnPreprocessTexture()
         {

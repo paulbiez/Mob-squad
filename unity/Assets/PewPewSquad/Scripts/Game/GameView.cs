@@ -6,10 +6,10 @@
 // down; the world is the same with y flipped (world = (x, -y)), and the
 // orthographic camera fits the 9:16 area inside any screen.
 using System.Collections.Generic;
-using MobSquad.Simulation;
+using PewPewSquad.Simulation;
 using UnityEngine;
 
-namespace MobSquad.Game
+namespace PewPewSquad.Game
 {
     [RequireComponent(typeof(Camera))]
     public sealed class GameView : MonoBehaviour
@@ -86,7 +86,7 @@ namespace MobSquad.Game
         private static Sprite LoadSprite(string path)
         {
             var s = Resources.Load<Sprite>(path);
-            if (s == null) Debug.LogWarning($"[MobSquad] missing {path}: run node unity/Tools/sync-assets.mjs");
+            if (s == null) Debug.LogWarning($"[PewPewSquad] missing {path}: run node unity/Tools/sync-assets.mjs");
             return s;
         }
 
@@ -96,7 +96,7 @@ namespace MobSquad.Game
             var tex = Resources.Load<Texture2D>(path);
             if (tex == null)
             {
-                Debug.LogWarning($"[MobSquad] missing {path}: run node unity/Tools/sync-assets.mjs");
+                Debug.LogWarning($"[PewPewSquad] missing {path}: run node unity/Tools/sync-assets.mjs");
                 return null;
             }
             float w = tex.width / (float)cols, h = tex.height / (float)rows;
